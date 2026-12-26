@@ -163,6 +163,33 @@ test("finds browsers and the default one on each system", async () => {
     const mac = await findBrowsers({ platform: "darwin", home: root, env, read: async () => handlers, macPlaces: [apps] });
     assert.deepEqual(mac.map(({ name, isDefault, page }) => [name, isDefault, page]), [["Arc", true, "arc://extensions"], ["Chrome", false, "chrome://extensions"]]);
 
+    // Ardia by path and by bundle id; Arc as a Store app, which only the person can open.
+    const ardia = join(env.LOCALAPPDATA, "Programs/Ardia/Ardia.exe");
+    await touch(ardia);
+    await mkdir(join(env.LOCALAPPDATA, "Packages", "TheBrowserCompany.Arc_ttt1ap7aakyb4"), { recursive: true });
+    const asDefault = (exe) => async (_command, args) => (args[1].includes("UserChoice") ? "    ProgId    REG_SZ    SomeHTM\r\n" : `    (Default)    REG_SZ    "${exe}" --single-argument %1\r\n`);
+    const more = await findBrowsers({ platform: "win32", home: root, env, read: asDefault(ardia) });
+    assert.deepEqual(more.map(({ name, page }) => [name, page]), [["Ardia", "ardia://extensions"], ["Chrome", "chrome://extensions"], ["Helium", "chrome://extensions"], ["Arc", "arc://extensions"]]);
+    assert.equal(more[0].profiles, join(env.LOCALAPPDATA, "Ardia/User Data"));
+    assert.deepEqual([more[3].open, more[3].profiles], [null, join(env.LOCALAPPDATA, "Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc/User Data")]);
+    await mkdir(join(apps, "Ardia.app"));
+    const macArdia = await findBrowsers({ platform: "darwin", home: root, env, read: async () => handlers.replace("company.thebrowser.browser", "com.ardia.browser"), macPlaces: [apps] });
+    assert.deepEqual([macArdia[0].name, macArdia[0].profiles], ["Ardia", join(root, "Library", "Application Support", "com.ardia.browser/Chromium")]);
+
+    // A default browser nobody listed: offered when its files are Chromium's, and left out when they are not.
+    const novel = join(root, "Novel", "Novel.exe");
+    await touch(novel);
+    assert.ok(!(await findBrowsers({ platform: "win32", home: root, env, read: asDefault(novel) })).some(({ name }) => name === "Novel"));
+    await touch(join(root, "Novel", "160.0.1.2", "chrome_100_percent.pak"));
+    const [first] = await findBrowsers({ platform: "win32", home: root, env, read: asDefault(novel) });
+    assert.deepEqual([first.name, first.open, first.profiles, first.isDefault], ["Novel", [novel], null, true]);
+    const app = join(root, "Novel.app");
+    const novelRead = async (command) => (command.endsWith("mdfind") ? `${app}\n` : handlers.replace("company.thebrowser.browser", "dev.novel"));
+    await mkdir(app);
+    assert.ok(!(await findBrowsers({ platform: "darwin", home: root, env, read: novelRead, macPlaces: [apps] })).some(({ name }) => name === "Novel"));
+    await touch(join(app, "Contents/Frameworks/Novel Framework.framework/Resources/chrome_100_percent.pak"));
+    assert.equal((await findBrowsers({ platform: "darwin", home: root, env, read: novelRead, macPlaces: [apps] }))[0].name, "Novel");
+
     await touch(join(root, "bin", "chromium"));
     const linux = await findBrowsers({ platform: "linux", home: root, env, read: async () => "chromium.desktop\n" });
     assert.deepEqual(linux.map(({ name, isDefault }) => [name, isDefault]), [["Chromium", true]]);
@@ -237,6 +264,20 @@ test("no logo or color where a terminal cannot show it", async () => {
     await answer;
     assert.ok(!output.text.includes("▀"), JSON.stringify(settings));
     if (!settings.columns && !settings.rows) assert.doesNotMatch(output.text, /\u001b\[(?:1|2|3\d[;\d]*)m/);
+  }
+});
+
+test("the guide ends when t3+ is seen, on its keys, and only once", async () => {
+  const lines = (bar) => [`${bar} waiting`];
+  for (const [typed, seen, expected] of [["", true, "seen"], ["q", false, "left"], ["d", false, "seen"], ["\u0003", false, "left"]]) {
+    const { input, output, ui } = terminal();
+    const how = ui.waitFor(lines, { until: async () => seen, every: 10, actions: { d: () => "seen", a: () => {} } });
+    if (typed) input.write(`a${typed}${typed}`);
+    assert.equal(await how, expected);
+    assert.deepEqual(input.raw, [true, false]);
+    const after = output.text.length;
+    await new Promise((done) => setTimeout(done, 80));
+    assert.equal(output.text.length, after, "nothing is drawn after it");
   }
 });
 

@@ -8,22 +8,25 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { isInside, refuse } from "./stamp.mjs";
 
 const run = promisify(execFile);
 const quiet = (command, args) => run(command, args, { windowsHide: true, timeout: 4000 }).then(({ stdout }) => stdout, () => "");
 
-// exe and data: Windows paths under Program Files or %LOCALAPPDATA%. app, id and
-// support: the macOS app, its bundle id and its folder in Application Support.
+// exe and data: Windows paths under Program Files or %LOCALAPPDATA%, or `store`, the
+// start of a Microsoft Store package's folder. app, id and support: the macOS app, its
+// bundle id and its folder in Application Support. The paths agree with the list that
+// Ardia's importer uses (ardia-browser/ardia, crates/ardia-app/src/import/browsers.rs).
 const KNOWN = [
   { name: "Chrome", scheme: "chrome", exe: "Google/Chrome/Application/chrome.exe", data: "Google/Chrome/User Data", app: "Google Chrome", id: "com.google.chrome", support: "Google/Chrome", commands: ["google-chrome", "google-chrome-stable"], config: "google-chrome" },
   { name: "Edge", scheme: "edge", exe: "Microsoft/Edge/Application/msedge.exe", data: "Microsoft/Edge/User Data", app: "Microsoft Edge", id: "com.microsoft.edgemac", support: "Microsoft Edge", commands: ["microsoft-edge", "microsoft-edge-stable"], config: "microsoft-edge" },
   { name: "Brave", scheme: "brave", exe: "BraveSoftware/Brave-Browser/Application/brave.exe", data: "BraveSoftware/Brave-Browser/User Data", app: "Brave Browser", id: "com.brave.browser", support: "BraveSoftware/Brave-Browser", commands: ["brave-browser", "brave"], config: "BraveSoftware/Brave-Browser" },
   { name: "Helium", scheme: "chrome", exe: "imput/Helium/Application/chrome.exe", data: "imput/Helium/User Data", app: "Helium", id: "net.imput.helium", support: "net.imput.helium", commands: ["helium", "helium-browser"], config: "net.imput.helium" },
-  { name: "Arc", scheme: "arc", app: "Arc", id: "company.thebrowser.browser", support: "Arc/User Data" },
-  { name: "Dia", scheme: "dia", app: "Dia", id: "company.thebrowser.dia", support: "Dia/User Data" },
+  { name: "Ardia", scheme: "ardia", exe: "Programs/Ardia/Ardia.exe", data: "Ardia/User Data", app: "Ardia", id: "com.ardia.browser", support: "com.ardia.browser/Chromium", commands: ["ardia"] },
+  { name: "Arc", scheme: "arc", store: "thebrowsercompany.arc_", data: "LocalCache/Local/Arc/User Data", app: "Arc", id: "company.thebrowser.browser", support: "Arc/User Data" },
+  { name: "Dia", scheme: "dia", store: "thebrowsercompany.dia_", data: "LocalCache/Local/Dia/User Data", app: "Dia", id: "company.thebrowser.dia", support: "Dia/User Data" },
   { name: "Comet", scheme: "comet", exe: "Perplexity/Comet/Application/comet.exe", data: "Perplexity/Comet/User Data", app: "Comet", id: "ai.perplexity.comet", support: "Comet" },
   { name: "Vivaldi", scheme: "vivaldi", exe: "Vivaldi/Application/vivaldi.exe", data: "Vivaldi/User Data", app: "Vivaldi", id: "com.vivaldi.vivaldi", support: "Vivaldi", commands: ["vivaldi", "vivaldi-stable"], config: "vivaldi" },
   { name: "Opera", scheme: "opera", exe: "Programs/Opera/opera.exe", app: "Opera", id: "com.operasoftware.opera", support: "com.operasoftware.Opera", commands: ["opera"], config: "opera" },
@@ -54,9 +57,16 @@ export async function readDefault({ platform, read = quiet }) {
  */
 export async function findBrowsers({ platform, home, env, read = quiet, macPlaces = ["/Applications", join(home, "Applications")] }) {
   const chosen = await readDefault({ platform, read });
+  const packages = platform === "win32" && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, "Packages") : null;
+  const store = packages ? await readdir(packages).catch(() => []) : [];
   const found = await Promise.all(KNOWN.map(async (browser) => {
     const entry = { name: browser.name, page: `${browser.scheme}://extensions` };
     if (platform === "win32") {
+      if (browser.store) {
+        // A Store app has no program to start by path, so the person opens it.
+        const folder = store.find((name) => name.toLowerCase().startsWith(browser.store));
+        return folder ? { ...entry, open: null, profiles: join(packages, folder, browser.data), isDefault: false } : null;
+      }
       if (!browser.exe) return null;
       for (const place of [env.LOCALAPPDATA, env.ProgramFiles, env["ProgramFiles(x86)"]].filter(Boolean)) {
         const exe = join(place, browser.exe);
@@ -73,16 +83,41 @@ export async function findBrowsers({ platform, home, env, read = quiet, macPlace
     }
     for (const command of browser.commands ?? []) {
       for (const place of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
-        if (await exists(join(place, command))) return { ...entry, open: [join(place, command)], profiles: join(env.XDG_CONFIG_HOME || join(home, ".config"), browser.config), isDefault: browser.commands.includes(chosen.command) };
+        if (await exists(join(place, command))) return { ...entry, open: [join(place, command)], profiles: browser.config ? join(env.XDG_CONFIG_HOME || join(home, ".config"), browser.config) : null, isDefault: browser.commands.includes(chosen.command) };
       }
     }
     return null;
   }));
-  return found.filter(Boolean).sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  const known = found.filter(Boolean);
+  // A default browser that is not in the list, when it is a Chromium one.
+  const other = known.some(({ isDefault }) => isDefault) ? null : await otherChromium({ platform, chosen, read });
+  return [...(other ? [other] : []), ...known].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
 }
 
-/** Starts the browser, at `url` when given. */
-export function openBrowser(browser, url) {
+/** The default browser by its own files: every Chromium browser ships this one beside its engine. */
+async function otherChromium({ platform, chosen, read }) {
+  const PAK = "chrome_100_percent.pak";
+  const entry = { page: "chrome://extensions", profiles: null, isDefault: true };
+  if (platform === "win32" && chosen.exe) {
+    const folder = dirname(chosen.exe);
+    const inside = await readdir(folder).catch(() => []);
+    if (!(await Promise.all(["", ...inside.filter((name) => /^\d+\./.test(name))].map((name) => exists(join(folder, name, PAK))))).some(Boolean)) return null;
+    return { ...entry, name: basename(chosen.exe).replace(/\.exe$/i, ""), open: [chosen.exe] };
+  }
+  if (platform === "darwin" && /^[\w.-]+$/.test(chosen.id ?? "")) {
+    const app = (await read("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == '${chosen.id}'c`])).split("\n")[0];
+    if (!app.endsWith(".app")) return null;
+    const frameworks = join(app, "Contents", "Frameworks");
+    const engines = (await readdir(frameworks).catch(() => [])).filter((name) => name.endsWith(".framework"));
+    if (!(await Promise.all(engines.map((name) => exists(join(frameworks, name, "Resources", PAK))))).some(Boolean)) return null;
+    return { ...entry, name: basename(app, ".app"), open: ["/usr/bin/open", "-a", app] };
+  }
+  return null;
+}
+
+/** Starts the browser, at `url` when given. False when it did not start. */
+export async function openBrowser(browser, url) {
+  if (!browser.open) return false;
   const [command, ...args] = browser.open;
   return new Promise((done) => {
     const child = spawn(command, url ? [...args, url] : args, { detached: true, stdio: "ignore" });
