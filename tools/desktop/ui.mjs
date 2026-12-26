@@ -170,13 +170,21 @@ export function createUi({ output = process.stdout, input = process.stdin, env =
       }
     },
 
-    /** Shows `lines(bar)`, and at the end `lines("")`, until `until()` is true or a key's action returns true. Resolves to "seen", "left" or "late". */
+    /** Shows `lines(bar)`, and at the end `lines("")`, until `until()` is true or a key's action returns how it ended. Resolves to "seen", "left" or "late". */
     async waitFor(lines, { until, actions = {}, every = 400, limit = 15 * 60 * 1000 }) {
       return new Promise((done) => {
         const started = now();
         const guide = live((ms) => lines(paint.blue(barFrame(ms))));
         let checking = false;
-        const finish = (how) => { clearInterval(timer); free(); guide.stop(lines("")); done(how); };
+        let over = false;
+        const finish = (how) => {
+          if (over) return;
+          over = true;
+          clearInterval(timer);
+          free();
+          guide.stop(lines(""));
+          done(how);
+        };
         const timer = setInterval(async () => {
           if (checking) return;
           checking = true;
@@ -187,7 +195,10 @@ export function createUi({ output = process.stdout, input = process.stdin, env =
         }, every);
         const free = keys(async (key) => {
           if (["stop", "escape", "q"].includes(key)) finish("left");
-          else { await actions[key]?.(); guide.show(); }
+          else {
+            const how = await actions[key]?.();
+            if (how) finish(how); else if (!over) guide.show();
+          }
         });
       });
     },

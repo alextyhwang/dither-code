@@ -35,7 +35,10 @@ export async function setup(args, {
       `  ${paint.blue("1")}  Paste this in a new tab and press Enter`, `     ${paint.bold(browser.page)}${tick("page")}`,
       `  ${paint.blue("2")}  Turn on Developer mode`,
       `  ${paint.blue("3")}  ${pick}`, `     ${paint.bold(folder)}${tick("folder")}`, "",
-      ...(mark ? [`  ${mark}  Waiting for t3+ in ${browser.name}`, paint.dim("  Enter copies the folder · a copies the address · q leaves it for later")] : []),
+      ...(mark ? [
+        `  ${mark}  ${browser.profiles ? `Waiting for t3+ in ${browser.name}` : "Press d when t3+ is in the list"}`,
+        paint.dim(`  Enter copies the folder · a copies the address${browser.profiles ? "" : " · d done"} · q leaves it for later`),
+      ] : []),
     ];
   };
 
@@ -48,7 +51,7 @@ export async function setup(args, {
     if (update) return 0;
     const found = await find(system);
     if (!found.length) {
-      log("\n  No browser that can run t3+ was found. It needs Chrome, Edge, Brave, Arc, Helium or another Chromium browser.");
+      log("\n  No browser that can run t3+ was found. It needs Chrome, Edge, Brave, Helium, Ardia, Arc or another Chromium browser.");
       log(`  Then open its extensions page, turn on Developer mode, click Load unpacked and choose:\n  ${folder}`);
       return 1;
     }
@@ -65,15 +68,15 @@ export async function setup(args, {
 
     const started = now();
     let copied = await copy(picked.page, system) ? "page" : "";
-    await open(picked);
+    if (!await open(picked)) log(`  Open ${picked.name} yourself.`);
     const copyAs = (what, text) => async () => { if (await copy(text, system)) copied = what; };
     const how = await ui.waitFor((mark) => steps(picked, folder, copied, mark), {
       until: async () => (await ran(picked, id)) > started,
-      actions: { return: copyAs("folder", folder), enter: copyAs("folder", folder), a: copyAs("page", picked.page) },
+      actions: { return: copyAs("folder", folder), enter: copyAs("folder", folder), a: copyAs("page", picked.page), d: () => "seen" },
     });
     if (how !== "seen") { log(`\n  Finish it any time: the files stay in\n  ${folder}`); return 0; }
-    await open(picked, T3_URL);
-    log(`\n  ${paint.green("✓")} ${paint.bold(`t3+ is running in ${picked.name}.`)} Opening T3 Code.`);
+    const opened = await open(picked, T3_URL);
+    log(`\n  ${paint.green("✓")} ${paint.bold(`t3+ is running in ${picked.name}.`)} ${opened ? "Opening T3 Code." : `Open or reload ${T3_URL} there.`}`);
     log(paint.dim("  Run npx t3plus again for updates. t3+ then reloads itself."));
     return 0;
   }

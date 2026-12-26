@@ -85,7 +85,7 @@ undoes everything.
 
 ### In your browser
 
-Works in Chrome, Edge, Brave, Arc, Helium and other Chromium browsers. Browsers don't let a
+Works in Chrome, Helium, Ardia, Arc, Dia, Edge, Brave and other Chromium browsers. Browsers don't let a
 program add an extension, so you do one step yourself: the installer puts the files in place, opens
 your browser, copies what you need to paste, and tells you when t3+ is running. To go straight
 there, use `npx t3plus browser`.

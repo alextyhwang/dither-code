@@ -2,6 +2,13 @@
 
 Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
+## 0.31.1 (2026-12-26)
+
+- `npx t3plus` knows Ardia on macOS, Windows and Linux, and Arc and Dia on Windows. A default
+  browser that isn't on its list is offered too when it's built on Chromium.
+- In a browser whose profile folder isn't known, pressing d finishes the setup.
+- The extension's description in the browser says what t3+ does.
+
 ## 0.31.0 (2026-12-26)
 
 - `npx t3plus` now sets up your browser too. It asks where you use T3 Code: the desktop app, the
