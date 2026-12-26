@@ -30,7 +30,7 @@ export function releaseNotes(info) {
 
 Unzip the download into your extension folder, reload t3+ in chrome://extensions (Developer mode), then refresh https://app.t3.codes.
 
-For the T3 Code desktop app (experimental, macOS and Windows), paste this in a terminal with Node 20 or newer. It explains the access t3+ gets and asks first:
+For the T3 Code desktop app (experimental, macOS and Windows), paste this in a terminal with Node 20 or newer and Git. It explains the access t3+ gets and asks first:
 
     ${INSTALL_COMMAND}
 

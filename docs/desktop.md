@@ -17,14 +17,16 @@ interface and logos, so keep it on your computer and don't share it.
 ## Install
 
 You need T3 Code 0.1.16 or newer (Stable or Nightly) on macOS or Windows, opened at least once,
-and [Node](https://nodejs.org) 20 or newer. Paste this in Terminal, PowerShell or Command
+[Node](https://nodejs.org) 20 or newer, and [Git](https://git-scm.com)
+([without Git](#without-git)). Paste this in Terminal, PowerShell or Command
 Prompt, not in T3 Code's own terminal:
 
 ```sh
-node -e "(async()=>{const r=await fetch('https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs');if(r.ok)await import('data:text/javascript;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64'));else throw Error('HTTP '+r.status)})().catch(e=>{console.error('t3+ needs Node 20 or newer and an internet connection:',e.message);process.exitCode=1})"
+npx github:alextyhwang/t3plus#npx
 ```
 
-It downloads `install.mjs` from the latest t3+ release and runs it. Then it:
+npx may ask to install `t3plus` first: press Enter. It downloads `install.mjs` from the latest
+t3+ release and runs it. Then it:
 
 1. Finds T3 Code and makes the folder with your copy, in
    `~/Library/Application Support/t3plus-desktop/` or `%LOCALAPPDATA%\t3plus-desktop\`.
@@ -50,7 +52,7 @@ newer app. The t3+ page in Settings tells you when that is the case.
 
 ## Undo
 
-Put ` remove` after the command, outside the quotes: `node -e "..." remove`. It switches T3 Code back to
+Put ` remove` after the command: `npx github:alextyhwang/t3plus#npx remove`. It switches T3 Code back to
 its own interface, if it was using t3+, and deletes the folders it made.
 
 **View > Restore Bundled Frontend** in T3 Code also switches back. The app owns that menu, so it
@@ -75,6 +77,14 @@ beside it as `desktop-settings.json.t3plus-backup`. It changes nothing and tells
 
 T3 Code drops the choice if you use **Restore Bundled Frontend**, or if you go back to a version
 older than 0.1.16. If the folder is missing when it starts, it shows its own interface.
+
+## Without Git
+
+This longer command does the same with only Node. ` remove` and the others go after the closing quote:
+
+```sh
+node -e "(async()=>{const r=await fetch('https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs');if(r.ok)await import('data:text/javascript;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64'));else throw Error('HTTP '+r.status)})().catch(e=>{console.error('t3+ needs Node 20 or newer and an internet connection:',e.message);process.exitCode=1})"
+```
 
 ## By hand
 

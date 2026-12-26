@@ -75,11 +75,11 @@ icon opens it.
 
 ### T3 Code desktop app (experimental)
 
-With T3 Code for macOS or Windows and [Node](https://nodejs.org) 20 or newer, paste this in
-Terminal, PowerShell or Command Prompt:
+With T3 Code for macOS or Windows, [Node](https://nodejs.org) 20 or newer and
+[Git](https://git-scm.com), paste this in Terminal, PowerShell or Command Prompt:
 
 ```sh
-node -e "(async()=>{const r=await fetch('https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs');if(r.ok)await import('data:text/javascript;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64'));else throw Error('HTTP '+r.status)})().catch(e=>{console.error('t3+ needs Node 20 or newer and an internet connection:',e.message);process.exitCode=1})"
+npx github:alextyhwang/t3plus#npx
 ```
 
 It makes a copy of your app's interface with t3+ added, explains the access t3+ gets, and asks
