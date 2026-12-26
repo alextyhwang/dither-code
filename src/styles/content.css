@@ -1416,6 +1416,30 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
   display: none;
 }
 
+/* Desktop app: this copy is older than T3 Code. */
+.t3plus-stale {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0 0.25rem 0.75rem;
+}
+
+.t3plus-stale-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.t3plus-stale-command {
+  display: block;
+  margin-top: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none; /* one click selects all of it */
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  user-select: all;
+}
+
 .t3plus-sr-only {
   position: absolute !important;
   width: 1px;

@@ -21,11 +21,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
-const here = dirname(fileURLToPath(import.meta.url));
-
 /** A problem to tell the user about, without a stack trace. */
 export class StampError extends Error {}
-const refuse = (message) => { throw new StampError(message); };
+export const refuse = (message) => { throw new StampError(message); };
 
 /** Custom frontends first shipped in this version. */
 const OLDEST = [0, 1, 16];
@@ -38,7 +36,7 @@ const MAX_HEADER = 64 * 1024 * 1024;
 const MAX_FILE = 512 * 1024 * 1024;
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
-const isInside = (parent, child) => {
+export const isInside = (parent, child) => {
   const rel = relative(parent, child);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 };
@@ -68,7 +66,7 @@ export function appPlaces({ platform, home, env }) {
   return [env.LOCALAPPDATA && join(env.LOCALAPPDATA, "Programs"), env.ProgramFiles].filter(Boolean);
 }
 
-async function findApps({ platform, places, app }) {
+export async function findApps({ platform, places, app }) {
   if (app) {
     const described = await describeApp(resolve(app), platform);
     return described ? [described] : refuse(`${resolve(app)} is not a T3 Code app.`);
@@ -185,21 +183,23 @@ async function openClient(app) {
 
 /** Beside this script in the release, or in dist-desktop/ of a checkout. */
 async function findPayload() {
+  const here = dirname(fileURLToPath(import.meta.url));
   const found = [join(here, PAYLOAD_DIR), join(here, "..", "..", "dist-desktop", PAYLOAD_DIR)].find((path) => existsSync(join(path, "files.json")));
   return found ?? refuse("t3+'s files are missing. Unzip the whole t3plus-desktop release, or run npm run build:desktop in a checkout.");
 }
 
-/** Reads t3+'s files and checks each one against files.json. */
-export async function loadPayload(folder) {
+/** Reads t3+'s files, from a folder or a Map of name -> content, and checks each one against files.json. */
+export async function loadPayload(source) {
+  const read = async (name) => (source instanceof Map ? source.get(name) ?? Promise.reject(new Error(name)) : readFile(join(source, ...name.split("/"))));
   const damaged = (what) => refuse(`t3+'s own files are damaged (${what}). Download the release again. Nothing was changed.`);
-  const listing = await readFile(join(folder, "files.json")).catch(() => damaged("files.json is missing"));
+  const listing = await read("files.json").catch(() => damaged("files.json is missing"));
   let info;
   try { info = JSON.parse(listing.toString("utf8")); } catch { damaged("files.json is unreadable"); }
   if (info?.name !== "t3plus" || typeof info.version !== "string" || !info.files || typeof info.files !== "object") damaged("files.json is not t3+'s");
   const files = new Map([["files.json", listing]]);
   for (const [name, hash] of Object.entries(info.files)) {
     if (!/^[\w-]+(?:[./][\w-]+)*$/.test(name)) damaged("a file has an unsafe name");
-    const data = await readFile(join(folder, ...name.split("/"))).catch(() => damaged(`${name} is missing`));
+    const data = await read(name).catch(() => damaged(`${name} is missing`));
     if (sha256(data) !== hash) damaged(`${name} was changed`);
     files.set(name, data);
   }
@@ -233,6 +233,7 @@ export function dataFolder({ platform, home, env }) {
 
 /** "T3 Code (Nightly)" -> "t3-code-nightly". It stays the same when the app updates, so the choice in T3 does too. */
 const folderName = (app) => app.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const folderFor = (data, app) => join(data, folderName(app));
 
 /** The marker of a folder this script made; null when there is no folder; refuses anything else. */
 async function readMarker(folder) {
@@ -312,11 +313,11 @@ async function writeCopy({ archive, client, version }, payload, fresh) {
   return expected.size;
 }
 
-async function stampApp(app, { payload, data, check, force, log }) {
+export async function stampApp(app, { payload, data, check, force, log }) {
   const opened = await openClient(app);
   try {
     const { archive, client, version } = opened;
-    const folder = join(data, folderName(app));
+    const folder = folderFor(data, app);
     if (isInside(await realpath(app.path), folder)) refuse("The copy would be inside the installed app.");
     const marker = await readMarker(folder);
     const current = marker?.client === archive.id && marker?.payload === payload.id && existsSync(join(folder, "index.html"));
@@ -356,7 +357,7 @@ async function stampApp(app, { payload, data, check, force, log }) {
   }
 }
 
-async function removeCopies({ data, only, log }) {
+export async function removeCopies({ data, only, log }) {
   let removed = 0;
   let kept = 0;
   for (const name of (await readdir(data).catch(() => [])).sort()) {
@@ -431,4 +432,5 @@ export async function main(args, { platform = process.platform, home = homedir()
   }
 }
 
-if (process.argv[1] && (await realpath(process.argv[1]).catch(() => "")) === (await realpath(fileURLToPath(import.meta.url)))) process.exitCode = await main(process.argv.slice(2));
+// install.mjs bundles this file and calls its parts itself (build.mjs defines __T3PLUS_INSTALLER__).
+if (typeof __T3PLUS_INSTALLER__ === "undefined" && process.argv[1] && (await realpath(process.argv[1]).catch(() => "")) === (await realpath(fileURLToPath(import.meta.url)))) process.exitCode = await main(process.argv.slice(2));

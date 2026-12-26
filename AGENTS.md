@@ -12,9 +12,10 @@
   e-mail addresses. `server/config.local.json` is untracked and may hold an API key;
   keep it out of commits, logs and output.
 - Read and change T3's route only through `src/route.js`: the desktop app keeps it in the
-  hash. `src/desktop/` and `tools/desktop/stamp.mjs` make the desktop build
+  hash. `src/desktop/` and `tools/desktop/` make the desktop build
   (`docs/desktop.md`); T3's own client files and logos never go in the repo or a release.
-- Read-only toward T3: no private RPC, no writes to T3, no DOM moves of React-owned
+- Read-only toward T3: no private RPC (the desktop build only reads
+  `desktopBridge.getUpdateState()` for the app's version), no writes to T3, no DOM moves of React-owned
   rows. Feature notes are in `docs/`.
 - T3 serves two web builds with different sidebar row markup, Latest (`app.t3.codes`)
   and Nightly (`nightly.app.t3.codes`). Find a row's lines by position, never by

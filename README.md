@@ -73,6 +73,23 @@ icon opens it.
 
 ## Install
 
+### T3 Code desktop app (experimental)
+
+With T3 Code for macOS or Windows and [Node](https://nodejs.org) 20 or newer, paste this in
+Terminal, PowerShell or Command Prompt:
+
+```sh
+node -e "(async()=>{const r=await fetch('https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs');if(r.ok)await import('data:text/javascript;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64'));else throw Error('HTTP '+r.status)})().catch(e=>{console.error('t3+ needs Node 20 or newer and an internet connection:',e.message);process.exitCode=1})"
+```
+
+It makes a copy of your app's interface with t3+ added, explains the access t3+ gets, and asks
+before T3 Code uses it. **t3+ then has the app's full access**: it can read conversations, reach
+connected computers and run commands. Run the same command after each T3 Code or t3+ update, or
+with ` remove` after it to undo everything. The feeds, Tasks and Calendar need the browser
+extension. More in [docs/desktop.md](docs/desktop.md).
+
+### Browser extension
+
 1. Download `t3plus-vX.Y.Z.zip` from the
    [latest release](https://github.com/alextyhwang/t3plus/releases/latest) and unzip it.
 2. Open `chrome://extensions` (or the same page in another Chromium browser) and turn on
@@ -87,12 +104,6 @@ those files are. [docs/setup.md](docs/setup.md) explains both.
 
 To update, unzip the new release over the old folder, click reload on the t3+ card in
 `chrome://extensions`, and reload the T3 tab. Your settings carry over.
-
-### T3 Code desktop app (experimental)
-
-A script can add t3+ to a copy of the desktop app's interface, which you then choose in the
-app under View > Use Custom Frontend. The feeds, Tasks and Calendar don't work there, and a
-custom frontend has the app's full access. [docs/desktop.md](docs/desktop.md) has the steps.
 
 ### Building from source
 

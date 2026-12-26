@@ -4,9 +4,8 @@
 // this module's `chrome` wherever src/ refers to the global one, so the page's
 // own globals are never touched.
 import { openPageStore } from "./pageStore.js";
-
-/** Where stamp.mjs puts t3+'s files, next to T3's own client. */
-export const ASSET_BASE = "/t3plus/";
+import { ASSET_BASE } from "./paths.js";
+import { createStaleNotice } from "./staleNotice.js";
 
 const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
@@ -73,7 +72,11 @@ export function createRuntime(version) {
   };
 }
 
+const storage = createStorage(openPageStore(globalThis));
+
 export const chrome = {
   runtime: createRuntime(typeof __T3PLUS_VERSION__ === "string" ? __T3PLUS_VERSION__ : "0.0.0"),
-  storage: createStorage(openPageStore(globalThis)),
+  storage,
+  /** Not a Chrome API: only this build has it (src/content/index.js). */
+  t3plusStaleNotice: createStaleNotice({ win: globalThis, area: storage.local }),
 };

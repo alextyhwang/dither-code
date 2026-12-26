@@ -16,51 +16,74 @@ interface and logos, so keep it on your computer and don't share it.
 
 ## Install
 
-You need T3 Code 0.1.16 or newer (Stable or Nightly) on macOS or Windows, and
-[Node](https://nodejs.org) 20 or newer.
+You need T3 Code 0.1.16 or newer (Stable or Nightly) on macOS or Windows, opened at least once,
+and [Node](https://nodejs.org) 20 or newer. Paste this in Terminal, PowerShell or Command
+Prompt, not in T3 Code's own terminal:
 
-1. Get `t3plus-desktop-vX.Y.Z.zip` from the
-   [latest release](https://github.com/alextyhwang/t3plus/releases/latest), if it has one,
-   and unzip it. Or build it from a checkout with `npm install` and `npm run build:desktop`,
-   which writes `dist-desktop/`.
-2. Open a terminal in that folder and run:
+```sh
+node -e "(async()=>{const r=await fetch('https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs');if(r.ok)await import('data:text/javascript;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64'));else throw Error('HTTP '+r.status)})().catch(e=>{console.error('t3+ needs Node 20 or newer and an internet connection:',e.message);process.exitCode=1})"
+```
 
-   ```sh
-   node stamp.mjs
-   ```
+It downloads `install.mjs` from the latest t3+ release and runs it. Then it:
 
-   It finds each T3 Code app, makes a folder for it, checks the result and prints the path:
+1. Finds T3 Code and makes the folder with your copy, in
+   `~/Library/Application Support/t3plus-desktop/` or `%LOCALAPPDATA%\t3plus-desktop\`.
+2. Explains the access t3+ gets and asks you to type `yes`. Any other answer changes nothing in
+   T3 Code, and it shows how to choose the folder yourself.
+3. Waits for you to quit T3 Code if it is open, so save unsent text first. It never closes it.
+4. Saves the choice in T3 Code's settings and opens the app. t3+ has its own page in
+   **Settings**.
 
-   | | Folder |
-   | --- | --- |
-   | macOS | `~/Library/Application Support/t3plus-desktop/<app name>` |
-   | Windows | `%LOCALAPPDATA%\t3plus-desktop\<app name>` |
-
-3. Save any unsent text in T3 Code, because the window reloads.
-4. In T3 Code, open **View > Use Custom Frontend…** (on Windows, tap **Alt** to show the
-   menu). Paste the path and choose **Trust and Use**.
-5. Open **Settings > t3+**.
-
-If you have both Stable and Nightly, each gets its own folder. Choose the one that matches
-the app. On macOS, Stable may be called `T3 Code (Beta)`.
+Stable and Nightly share one choice of interface. If you have both, it asks which one you use;
+the other shows the same copy, which may not work well there. On macOS, Stable may be called
+`T3 Code (Beta)`.
 
 To bring your settings from the browser extension, use **Export** in its Backup setting and
 **Import** in the desktop app's.
 
 ## After an update
 
-Run `node stamp.mjs` again after each T3 Code update, and after you download a new t3+. Until
-you do, the app keeps showing the older interface, which may not work well with the newer app.
-The folder's path stays the same, so you don't choose it again. An open window reloads when the
-new copy is in place, so save unsent text first.
-
-`node stamp.mjs --check` tells you whether a run is needed and writes nothing.
+Run the same command after each T3 Code update, and for a new t3+. It asks nothing, because you
+already approved the folder. If T3 Code is open, its window reloads, so save unsent text first.
+Until you run it, the app keeps showing the older interface, which may not work well with the
+newer app. The t3+ page in Settings tells you when that is the case.
 
 ## Undo
 
-1. In T3 Code, choose **View > Restore Bundled Frontend**. The app owns this menu, so it works
-   even when the page is blank.
-2. Run `node stamp.mjs --remove`. It deletes only folders the script made.
+Put ` remove` after the command, outside the quotes: `node -e "..." remove`. It switches T3 Code back to
+its own interface, if it was using t3+, and deletes the folders it made.
+
+**View > Restore Bundled Frontend** in T3 Code also switches back. The app owns that menu, so it
+works even when the page is blank. On Windows, tap **Alt** to show it.
+
+| After the command | |
+| --- | --- |
+| ` remove` | Undo everything |
+| ` check` | Say whether a run is needed; writes nothing |
+| ` app "<path>"` | Use only this T3 Code: the `.app` on macOS, the install folder on Windows |
+
+## What it changes in T3 Code
+
+One value, `customFrontend`, in `desktop-settings.json` in `~/.t3/userdata/`. This is what
+**View > Use Custom Frontend…** saves. Every other setting stays, and the file from before is kept
+beside it as `desktop-settings.json.t3plus-backup`. It changes nothing and tells you why if:
+
+- T3 Code already uses another custom frontend
+- the file is missing or not in the form T3 Code writes
+- `T3CODE_HOME` points somewhere else, so it can't tell which settings the app uses
+- it can't tell whether T3 Code is running
+
+T3 Code drops the choice if you use **Restore Bundled Frontend**, or if you go back to a version
+older than 0.1.16. If the folder is missing when it starts, it shows its own interface.
+
+## By hand
+
+`t3plus-desktop-vX.Y.Z.zip` in the [latest release](https://github.com/alextyhwang/t3plus/releases/latest)
+has the same files. In its folder, `node stamp.mjs` makes the copy and prints its path without
+touching T3 Code's settings. Paste the path in **View > Use Custom Frontend…** and choose **Trust
+and Use**. `node stamp.mjs --check` and `--remove` work the same way, but choose **Restore Bundled
+Frontend** before `--remove`. From a checkout, `npm install` and `npm run build:desktop` write
+`dist-desktop/` and `dist-install/install.mjs`.
 
 ## What works
 
@@ -81,7 +104,9 @@ new copy is in place, so save unsent text first.
 
 - **"Not laid out as expected"**: T3 Code changed how it packs its interface. Nothing was
   written. Check for a newer t3+.
-- **"No T3 Code app found"**: pass its location, for example
-  `node stamp.mjs --app "/Applications/T3 Code (Nightly).app"`, or the install folder on Windows.
+- **"No T3 Code desktop app found"**: add its location, for example
+  ` app "/Applications/T3 Code (Nightly).app"` after the command.
+- **"needs Node 20 or newer and an internet connection"**: check `node --version`. `HTTP` and a
+  number means GitHub did not deliver the file; try again later.
 - **"Could not replace"**: another program is using the folder. Close T3 Code and run it again.
 - **The window is blank or broken**: choose **View > Restore Bundled Frontend**.

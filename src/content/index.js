@@ -113,6 +113,8 @@ const app = createT3Plus({
   }) : null,
   backdropRenderer: createBackdropRenderer({ win: window, doc: document, glowCache: createGlowCache({ area, key: STORAGE_KEYS.glowCache, win: window }) }),
   assetUrl: (path) => chrome.runtime.getURL(path),
+  // Only the desktop build has one (src/desktop/chrome.js).
+  staleNotice: chrome.t3plusStaleNotice ?? null,
   isAlive: () => Boolean(chrome.runtime?.id),
   backup: {
     export: () => exportAll(area, chrome.runtime.getManifest().version),

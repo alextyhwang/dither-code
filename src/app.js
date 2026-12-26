@@ -117,6 +117,8 @@ export function createT3Plus(deps) {
     group: null,
     /** The routine layout last drawn (plan.routineLayout), held while the pointer is over the sidebar. */
     routineLayout: null,
+    /** Desktop app: { made, running } when T3 Code is newer than this copy (desktop/staleNotice.js). */
+    staleCopy: null,
   };
   // While the pointer is over the sidebar, routines keep their places: one that
   // was read or re-sorted moves once the pointer leaves, never under a click.
@@ -927,6 +929,12 @@ export function createT3Plus(deps) {
     /** Names that make a routine group of their own across projects (routineGroups.js). */
     setRoutineGroupRules: (groupRules) => persist((s) => ({ ...s, routines: { ...s.routines, groupRules: normalizeGroupRules(groupRules) } })),
     setHomeWidgets: (on) => persist((s) => ({ ...s, home: { ...s.home, widgets: on } })),
+    dismissStaleNotice: async () => {
+      const dismissed = state.staleCopy;
+      state.staleCopy = null;
+      render();
+      if (dismissed) await deps.staleNotice.dismiss(dismissed).catch(warnStorage);
+    },
     /** @param {"limits" | "charts"} part */
     setUsagePage: (part, on) => persist((s) => ({ ...s, usagePage: { ...s.usagePage, [part]: on } })),
     setDemo: (on) => persist((s) => ({ ...s, demo: { ...s.demo, enabled: on } })),
@@ -1295,6 +1303,11 @@ export function createT3Plus(deps) {
       floatingPreview.start();
       watcher.start();
       render();
+      deps.staleNotice?.read().then((stale) => {
+        if (!stale) return;
+        state.staleCopy = stale;
+        render();
+      });
       if (state.loaded.source === "cache") reloadConfig({ refresh: true }).catch(warnStorage);
     },
     stop() {
