@@ -6,8 +6,8 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import * as esbuild from "esbuild";
+import { pack } from "./tools/desktop/bundle.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, "dist");
@@ -63,14 +63,21 @@ async function buildDesktop() {
   await cp(join(root, "docs/desktop.md"), join(out, "README.md"));
   await cp(join(root, "LICENSE"), join(out, "LICENSE"));
   console.log(`t3+: built ${out}`);
-  await buildInstaller(payload, files);
+  await buildExtension();
+  await buildInstaller({ desktop: await readFolder(payload), browser: await readFolder(dist) });
+}
+
+/** Every file in a folder: name with forward slashes -> bytes, in a fixed order. */
+async function readFolder(folder) {
+  const entries = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile());
+  const names = entries.map((entry) => relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/")).sort();
+  return new Map(await Promise.all(names.map(async (name) => [name, await readFile(join(folder, name))])));
 }
 
 // dist-install/install.mjs: one file that the one-line command downloads and runs
-// (src/desktop/command.js). It holds stamp.mjs and exactly the t3plus/ files above.
-async function buildInstaller(payload, files) {
-  const contents = {};
-  for (const name of ["files.json", ...Object.keys(files).sort()]) contents[name] = (await readFile(join(payload, name))).toString("base64");
+// (src/desktop/command.js). It holds stamp.mjs, exactly the t3plus/ files above for
+// the desktop app, and dist/ for browsers.
+async function buildInstaller(sets) {
   const outfile = join(root, "dist-install/install.mjs");
   await rm(dirname(outfile), { recursive: true, force: true });
   await esbuild.build({
@@ -82,9 +89,17 @@ async function buildInstaller(payload, files) {
     target: "node18", // so an old Node gets install.mjs's own message
     legalComments: "none",
     logLevel: "info",
-    define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(gzipSync(JSON.stringify(contents), { level: 9 }).toString("base64")) },
+    define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(pack(sets)) },
   });
   console.log(`t3+: built ${outfile}`);
+}
+
+async function buildExtension() {
+  await rm(dist, { recursive: true, force: true });
+  await mkdir(dist, { recursive: true });
+  await copyStatic();
+  await esbuild.build(options);
+  console.log(`t3+: built ${dist}`);
 }
 
 if (process.argv.includes("--desktop")) {
@@ -92,10 +107,10 @@ if (process.argv.includes("--desktop")) {
   process.exit(0);
 }
 
-await rm(dist, { recursive: true, force: true });
-await mkdir(dist, { recursive: true });
-await copyStatic();
 if (process.argv.includes("--watch")) {
+  await rm(dist, { recursive: true, force: true });
+  await mkdir(dist, { recursive: true });
+  await copyStatic();
   const ctx = await esbuild.context({
     ...options,
     plugins: [{ name: "static", setup: (build) => build.onEnd(() => copyStatic()) }],
@@ -103,6 +118,5 @@ if (process.argv.includes("--watch")) {
   await ctx.watch();
   console.log("t3+: watching for changes");
 } else {
-  await esbuild.build(options);
-  console.log(`t3+: built ${dist}`);
+  await buildExtension();
 }

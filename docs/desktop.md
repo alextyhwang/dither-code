@@ -25,7 +25,8 @@ npx t3plus
 ```
 
 npx may ask to install `t3plus` first: press Enter. It downloads `install.mjs` from the latest
-t3+ release and runs it. Then it:
+t3+ release and runs it. Choose **Desktop app**, or go straight there with `npx t3plus desktop`.
+Then it:
 
 1. Finds T3 Code and makes the folder with your copy, in
    `~/Library/Application Support/t3plus-desktop/` or `%LOCALAPPDATA%\t3plus-desktop\`.
@@ -59,7 +60,9 @@ works even when the page is blank. On Windows, tap **Alt** to show it.
 
 | After the command | |
 | --- | --- |
-| ` remove` | Undo everything |
+| ` desktop` | Only the desktop app, without the question |
+| ` browser` | Only your browser ([README](../README.md#in-your-browser)) |
+| ` remove` | Undo everything, in the browser too |
 | ` check` | Say whether a run is needed; writes nothing |
 | ` app "<path>"` | Use only this T3 Code: the `.app` on macOS, the install folder on Windows |
 

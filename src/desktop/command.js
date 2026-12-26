@@ -1,6 +1,6 @@
 /**
- * The command that installs, updates and (with " remove" after it) removes t3+ in
- * T3's desktop app: the `t3plus` package on npm, from tools/npx/.
+ * The command that installs, updates and (with " remove" after it) removes t3+ in a
+ * browser or T3's desktop app: the `t3plus` package on npm, from tools/npx/.
  */
 export const INSTALL_COMMAND = "npx t3plus";
 

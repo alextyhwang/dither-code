@@ -590,7 +590,8 @@ export function createT3Plus(deps) {
   }
 
   function syncHome() {
-    const hero = state.settings.home.widgets ? findHero() : null;
+    // Without a feed (FEED_BASE) the cards would wait for one forever.
+    const hero = deps.homeFeed && state.settings.home.widgets ? findHero() : null;
     if (!hero) {
       if (home.element.isConnected) home.element.remove();
       doc.documentElement.removeAttribute(T3PLUS.homeAttr);

@@ -1,0 +1,187 @@
+// Finds the Chromium browsers on this computer and the default one, and keeps the
+// unpacked extension for them in one folder.
+//
+// No program can add an extension to a browser by itself: Chrome dropped
+// --load-extension in version 137 because malware used it, and it ignores
+// chrome:// addresses from the command line. So the person clicks Load unpacked
+// once. After that t3+ reloads itself when these files change (src/selfUpdate.js).
+import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { delimiter, dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { isInside, refuse } from "./stamp.mjs";
+
+const run = promisify(execFile);
+const quiet = (command, args) => run(command, args, { windowsHide: true, timeout: 4000 }).then(({ stdout }) => stdout, () => "");
+
+// exe and data: Windows paths under Program Files or %LOCALAPPDATA%. app, id and
+// support: the macOS app, its bundle id and its folder in Application Support.
+const KNOWN = [
+  { name: "Chrome", scheme: "chrome", exe: "Google/Chrome/Application/chrome.exe", data: "Google/Chrome/User Data", app: "Google Chrome", id: "com.google.chrome", support: "Google/Chrome", commands: ["google-chrome", "google-chrome-stable"], config: "google-chrome" },
+  { name: "Edge", scheme: "edge", exe: "Microsoft/Edge/Application/msedge.exe", data: "Microsoft/Edge/User Data", app: "Microsoft Edge", id: "com.microsoft.edgemac", support: "Microsoft Edge", commands: ["microsoft-edge", "microsoft-edge-stable"], config: "microsoft-edge" },
+  { name: "Brave", scheme: "brave", exe: "BraveSoftware/Brave-Browser/Application/brave.exe", data: "BraveSoftware/Brave-Browser/User Data", app: "Brave Browser", id: "com.brave.browser", support: "BraveSoftware/Brave-Browser", commands: ["brave-browser", "brave"], config: "BraveSoftware/Brave-Browser" },
+  { name: "Helium", scheme: "chrome", exe: "imput/Helium/Application/chrome.exe", data: "imput/Helium/User Data", app: "Helium", id: "net.imput.helium", support: "net.imput.helium", commands: ["helium", "helium-browser"], config: "net.imput.helium" },
+  { name: "Arc", scheme: "arc", app: "Arc", id: "company.thebrowser.browser", support: "Arc/User Data" },
+  { name: "Dia", scheme: "dia", app: "Dia", id: "company.thebrowser.dia", support: "Dia/User Data" },
+  { name: "Comet", scheme: "comet", exe: "Perplexity/Comet/Application/comet.exe", data: "Perplexity/Comet/User Data", app: "Comet", id: "ai.perplexity.comet", support: "Comet" },
+  { name: "Vivaldi", scheme: "vivaldi", exe: "Vivaldi/Application/vivaldi.exe", data: "Vivaldi/User Data", app: "Vivaldi", id: "com.vivaldi.vivaldi", support: "Vivaldi", commands: ["vivaldi", "vivaldi-stable"], config: "vivaldi" },
+  { name: "Opera", scheme: "opera", exe: "Programs/Opera/opera.exe", app: "Opera", id: "com.operasoftware.opera", support: "com.operasoftware.Opera", commands: ["opera"], config: "opera" },
+  { name: "Chromium", scheme: "chrome", exe: "Chromium/Application/chrome.exe", data: "Chromium/User Data", app: "Chromium", id: "org.chromium.chromium", support: "Chromium", commands: ["chromium", "chromium-browser"], config: "chromium" },
+];
+const exists = (path) => stat(path).then(() => true, () => false);
+const same = (a, b) => a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase();
+
+/** The default browser: { exe }, { id } or { command }, by platform. {} when the system does not say. */
+export async function readDefault({ platform, read = quiet }) {
+  if (platform === "win32") {
+    const key = "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice";
+    const progId = /ProgId\s+REG_SZ\s+([\w.-]+)/.exec(await read("reg.exe", ["query", key, "/v", "ProgId"]))?.[1];
+    const command = progId ? await read("reg.exe", ["query", `HKCR\\${progId}\\shell\\open\\command`, "/ve"]) : "";
+    return { exe: /REG_\w*SZ\s+"([^"]+)"/.exec(command)?.[1] };
+  }
+  if (platform === "darwin") {
+    const saved = await read("/usr/bin/defaults", ["read", "com.apple.LaunchServices/com.apple.launchservices.secure", "LSHandlers"]);
+    const handler = saved.split(/\n\s*\},?/).find((entry) => /LSHandlerURLScheme\s*=\s*"?https"?;/.test(entry));
+    return { id: /LSHandlerRoleAll\s*=\s*"?([\w.-]+)"?;/.exec(handler ?? "")?.[1]?.toLowerCase() };
+  }
+  return { command: (await read("xdg-settings", ["get", "default-web-browser"])).trim().replace(/\.desktop$/, "") };
+}
+
+/**
+ * The browsers t3+ can run in, the default one first: { name, page, open, profiles, isDefault }.
+ * `open` starts it, `profiles` is where it keeps its profiles, `page` lists its extensions.
+ */
+export async function findBrowsers({ platform, home, env, read = quiet, macPlaces = ["/Applications", join(home, "Applications")] }) {
+  const chosen = await readDefault({ platform, read });
+  const found = await Promise.all(KNOWN.map(async (browser) => {
+    const entry = { name: browser.name, page: `${browser.scheme}://extensions` };
+    if (platform === "win32") {
+      if (!browser.exe) return null;
+      for (const place of [env.LOCALAPPDATA, env.ProgramFiles, env["ProgramFiles(x86)"]].filter(Boolean)) {
+        const exe = join(place, browser.exe);
+        if (await exists(exe)) return { ...entry, open: [exe], profiles: browser.data && env.LOCALAPPDATA ? join(env.LOCALAPPDATA, browser.data) : null, isDefault: Boolean(chosen.exe) && same(chosen.exe, exe) };
+      }
+      return null;
+    }
+    if (platform === "darwin") {
+      for (const place of macPlaces) {
+        const app = join(place, `${browser.app}.app`);
+        if (await exists(app)) return { ...entry, open: ["/usr/bin/open", "-a", app], profiles: join(home, "Library", "Application Support", browser.support), isDefault: chosen.id === browser.id };
+      }
+      return null;
+    }
+    for (const command of browser.commands ?? []) {
+      for (const place of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
+        if (await exists(join(place, command))) return { ...entry, open: [join(place, command)], profiles: join(env.XDG_CONFIG_HOME || join(home, ".config"), browser.config), isDefault: browser.commands.includes(chosen.command) };
+      }
+    }
+    return null;
+  }));
+  return found.filter(Boolean).sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+}
+
+/** Starts the browser, at `url` when given. */
+export function openBrowser(browser, url) {
+  const [command, ...args] = browser.open;
+  return new Promise((done) => {
+    const child = spawn(command, url ? [...args, url] : args, { detached: true, stdio: "ignore" });
+    child.once("error", () => done(false));
+    child.once("spawn", () => { child.unref(); done(true); });
+  });
+}
+
+/** Puts text on the clipboard. False when that did not work. */
+export async function copyText(text, { platform, env }) {
+  const wayland = Boolean(env.WAYLAND_DISPLAY);
+  const [command, args, data] = platform === "win32" ? ["clip.exe", [], Buffer.from(`\ufeff${text}`, "utf16le")]
+    : platform === "darwin" ? ["/usr/bin/pbcopy", [], text] : wayland ? ["wl-copy", [], text] : ["xclip", ["-selection", "clipboard"], text];
+  return new Promise((done) => {
+    const child = spawn(command, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+    child.once("error", () => done(false));
+    child.once("close", (code) => done(code === 0));
+    child.stdin.on("error", () => {});
+    child.stdin.end(data);
+  });
+}
+
+/** The id a browser gives an extension with this manifest `key`. */
+export function extensionId(key) {
+  return [...createHash("sha256").update(Buffer.from(key, "base64")).digest("hex").slice(0, 32)].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join("");
+}
+
+/**
+ * When t3+ last opened its storage in any of the browser's profiles (ms), or 0.
+ * Looks only at the dates of t3+'s own storage folder and never opens a browser file.
+ */
+export async function lastRan(browser, id) {
+  if (!browser.profiles) return 0;
+  const profiles = await readdir(browser.profiles, { withFileTypes: true }).catch(() => []);
+  const times = await Promise.all([".", ...profiles.filter((entry) => entry.isDirectory()).map(({ name }) => name)].map(async (name) => {
+    const folder = join(browser.profiles, name, "Local Extension Settings", id);
+    const dates = await Promise.all([folder, join(folder, "LOG"), join(folder, "CURRENT")].map((path) => stat(path).then(({ mtimeMs }) => mtimeMs, () => 0)));
+    return Math.max(...dates);
+  }));
+  return Math.max(0, ...times);
+}
+
+/** Where the extension's folder is kept; the folder itself is `t3plus` in it. */
+export function browserData({ platform, home, env }) {
+  if (platform === "win32") return join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "t3plus-browser");
+  if (platform === "darwin") return join(home, "Library", "Application Support", "t3plus-browser");
+  return join(env.XDG_DATA_HOME || join(home, ".local", "share"), "t3plus-browser");
+}
+export const extensionFolder = (data) => join(data, "t3plus");
+const LIST = "files.json";
+
+/** What is installed: { version, files } or null. Refuses a folder this installer did not make. */
+export async function readInstalled(data) {
+  const folder = extensionFolder(data);
+  const info = await lstat(folder).catch(() => null);
+  const list = await readFile(join(data, LIST), "utf8").then(JSON.parse).catch(() => null);
+  if (!info) return null;
+  if (!info.isDirectory() || list?.madeBy !== "t3plus" || !Array.isArray(list.files)) refuse(`${folder} was not made by this installer, so it was left alone.`);
+  return list;
+}
+
+/** Writes the extension, or updates it in place. The manifest goes last: its version tells a running t3+ to reload. */
+export async function writeExtension(data, files) {
+  const folder = extensionFolder(data);
+  const before = await readInstalled(data);
+  const { version } = JSON.parse(files.get("manifest.json").toString("utf8"));
+  const names = [...files.keys()].sort((a, b) => Number(a === "manifest.json") - Number(b === "manifest.json"));
+  await mkdir(folder, { recursive: true });
+  // Listed first, so a run that was cut short can still be repaired or removed.
+  await writeFile(join(data, LIST), JSON.stringify({ madeBy: "t3plus", version, files: [...new Set([...names, ...(before?.files ?? [])])] }));
+  for (const name of names) if (!isInside(folder, join(folder, name))) refuse(`Unexpected file name ${name}.`);
+  const put = async (name) => {
+    const path = join(folder, name);
+    if ((await readFile(path).catch(() => null))?.equals(files.get(name))) return;
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(`${path}.new`, files.get(name));
+    await rename(`${path}.new`, path);
+  };
+  await Promise.all(names.slice(0, -1).map(put));
+  await put("manifest.json");
+  for (const name of before?.files ?? []) if (!files.has(name) && isInside(folder, join(folder, name))) await rm(join(folder, name), { force: true });
+  await writeFile(join(data, LIST), JSON.stringify({ madeBy: "t3plus", version, files: names }));
+  return { folder, version, before: before?.version ?? null };
+}
+
+/** Deletes exactly the files this installer wrote, then the folders that are empty after it. */
+export async function removeExtension(data) {
+  const installed = await readInstalled(data);
+  if (!installed) return false;
+  const folder = extensionFolder(data);
+  const folders = new Set([folder]);
+  for (const name of installed.files) {
+    const path = join(folder, name);
+    if (!isInside(folder, path)) continue;
+    await rm(path, { force: true });
+    for (let up = dirname(path); isInside(folder, up); up = dirname(up)) folders.add(up);
+  }
+  await rm(join(data, LIST), { force: true });
+  for (const path of [...folders].sort((a, b) => b.length - a.length)) await rmdir(path).catch(() => {});
+  await rmdir(data).catch(() => {});
+  return true;
+}

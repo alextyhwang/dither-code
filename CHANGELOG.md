@@ -2,6 +2,17 @@
 
 Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
+## 0.31.0 (2026-12-26)
+
+- `npx t3plus` now sets up your browser too. It asks where you use T3 Code: the desktop app, the
+  browser or both. For the browser it finds your default one, puts the files in place, copies what
+  you need to paste, and tells you when t3+ is running. `npx t3plus browser` goes straight there.
+- The browser extension reloads itself within a minute after `npx t3plus` updates it. This needs
+  one more permission, `alarms`, which shows no warning.
+- Without the usage feed, the new-thread page no longer shows four cards that say "Waiting for the
+  home feed".
+- The installer has t3+'s dithered look in the terminal, starts faster, and is a third smaller.
+
 ## 0.30.2 (2026-12-26)
 
 - **`npx t3plus` installs t3+ in the desktop app.** No Git needed. The earlier commands still work.

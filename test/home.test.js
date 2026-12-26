@@ -161,6 +161,20 @@ const HERO = `
       </div></div>
     </div></main>`;
 
+test("app: without a home feed there are no cards waiting for one", async () => {
+  const dom = createDom("/draft/abc", HERO);
+  const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: null });
+  try {
+    await app.start();
+    app.watcher.flush();
+    assert.equal(dom.window.document.getElementById(T3PLUS.homeId), null);
+    assert.equal(dom.window.document.documentElement.hasAttribute(T3PLUS.homeAttr), false);
+  } finally {
+    app.stop();
+    dom.window.close();
+  }
+});
+
 test("app: four compact cards mount under the hero composer (and only there) and follow settings", async () => {
   const storage = createFakeChromeStorage();
   const remote = createFakeRemote({ ok: true, status: 200, text: JSON.stringify(FEED) });
