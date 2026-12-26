@@ -27,6 +27,7 @@ import { BOT_FEED_POLL_MS, BOT_LIMITS, DEFAULT_BOT_MARKER, DOM_CHECK_THROTTLE_MS
 import { createHomeView } from "./homeWidgets.js";
 import { syncGlassMaterial, clearGlassMaterial } from "./glassMaterial.js";
 import { threadIdFromKey, threadKeyFromPath, threadPath } from "./threadKey.js";
+import { isDesktopApp, routeAnchor, routePath } from "./route.js";
 import { DRAFT_DETAILS_ATTRIBUTES, createDraftDetails, detailsContentHost } from "./draftDetails.js";
 import { createUsageDither } from "./usageDither.js";
 import { createUsagePage } from "./usagePage.js";
@@ -302,7 +303,7 @@ export function createT3Plus(deps) {
   function openPendingSettleTarget() {
     const pending = pendingSettle;
     if (!pending) return;
-    const current = threadKeyFromPath(win.location.pathname);
+    const current = threadKeyFromPath(routePath(win));
     const profile = activeProfile();
     if ((profile?.id ?? ALL_PROFILE_ID) !== pending.profileId || current === pending.targetKey) {
       clearPendingSettle();
@@ -330,7 +331,7 @@ export function createT3Plus(deps) {
     const label = `${action.getAttribute("aria-label") ?? ""} ${action.textContent ?? ""}`;
     if (!/\bsettle(?:\s+thread)?\b/i.test(label)) return;
     const li = action.closest(T3_SELECTORS.threadItem);
-    const fromKey = li?.getAttribute("data-thread-item") || threadKeyFromPath(win.location.pathname);
+    const fromKey = li?.getAttribute("data-thread-item") || threadKeyFromPath(routePath(win));
     if (!fromKey) return;
     const sequence = renderedSidebarSequence(findSidebarInner(doc));
     const index = sequence.findIndex((entry) => entry.key === fromKey);
@@ -392,7 +393,7 @@ export function createT3Plus(deps) {
     state.botMarker = marker;
     state.bots = bots;
     const shown = demoBots(bots);
-    const routeKey = threadKeyFromPath(win.location.pathname);
+    const routeKey = threadKeyFromPath(routePath(win));
     const plan =
       sidebar.bots && assistantGroup
         ? planAssistantGroup({
@@ -630,7 +631,7 @@ export function createT3Plus(deps) {
   }
 
   // T3's Usage page (usagePage.js): the pool graphs inside the Limits tab's sections, and the dither theme.
-  const isUsagePage = () => win.location.pathname === "/usage";
+  const isUsagePage = () => routePath(win) === "/usage";
   let usagePageWasShown = false;
   function syncUsagePage() {
     const onUsagePage = isUsagePage();
@@ -734,7 +735,8 @@ export function createT3Plus(deps) {
   let headerRecheck = null;
   function syncCompactHeader() {
     const root = doc.documentElement;
-    const on = state.settings.sidebar.compactHeader;
+    // The desktop app keeps the row: it holds the macOS window buttons and drags the window.
+    const on = state.settings.sidebar.compactHeader && !isDesktopApp(win);
     if (root.hasAttribute(T3PLUS.compactAttr) !== on) root.toggleAttribute(T3PLUS.compactAttr, on);
     if (root.hasAttribute(T3PLUS.titleFirstAttr) !== state.settings.sidebar.titleFirst) root.toggleAttribute(T3PLUS.titleFirstAttr, state.settings.sidebar.titleFirst);
     const logoRows = new Set([...doc.querySelectorAll(T3_SELECTORS.sidebarInner)].map(findLogoRow).filter(Boolean));
@@ -770,7 +772,7 @@ export function createT3Plus(deps) {
   // is a view mode (see settingsSection.js); it closes on any T3 settings link
   // or when the path changes.
   const settingsNav = createSettingsNavItem(doc, () => {
-    settingsOpenAt = win.location.pathname;
+    settingsOpenAt = routePath(win);
     checkDom();
     doc.querySelector(T3_SELECTORS.settingsPageScroll)?.scrollTo?.(0, 0);
   });
@@ -783,11 +785,11 @@ export function createT3Plus(deps) {
     syncSettingsSection();
   }
   function syncSettingsSection() {
-    const path = win.location.pathname;
+    const path = routePath(win);
     if (settingsOpenAt !== null && settingsOpenAt !== path) settingsOpenAt = null;
     const anchor = SETTINGS_ROUTE.test(path) ? findSettingsNavAnchor(doc) : null;
     // Opened from the toolbar icon (…/settings/appearance#t3plus): show t3+ once.
-    if (anchor && !openedFromHash && win.location.hash === "#t3plus") {
+    if (anchor && !openedFromHash && routeAnchor(win) === "#t3plus") {
       openedFromHash = true;
       settingsOpenAt = path;
     }
@@ -985,7 +987,7 @@ export function createT3Plus(deps) {
     async selectProfile(id) {
       const exists = id === ALL_PROFILE_ID || state.loaded.config.profiles.some((p) => p.id === id);
       if (!exists) return;
-      const routeKey = threadKeyFromPath(win.location.pathname);
+      const routeKey = threadKeyFromPath(routePath(win));
       const profile = id === ALL_PROFILE_ID ? null : state.loaded.config.profiles.find((p) => p.id === id);
       const target = threadToRestore({
         profileId: id,
@@ -1047,7 +1049,7 @@ export function createT3Plus(deps) {
   };
 
   function savedAssistantThread(withRoutines) {
-    const key = threadKeyFromPath(win.location.pathname);
+    const key = threadKeyFromPath(routePath(win));
     if (!key || !assistantGroup?.projectId) return null;
     const environmentId = state.botFeed?.environmentId;
     if (environmentId && !key.startsWith(`${environmentId}:`)) return null;

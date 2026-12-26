@@ -11,6 +11,10 @@ import { createNameBook, fakeCode, fakeCommand, fakeIdentifier, fakeProse, isNeu
 // project's initials through CSS `content` on the <img>, never its src.
 
 const SHOW_TEXT = 4;
+/** Words T3 itself puts in a sidebar row; anything else there may be the user's. */
+const ROW_WORDS = /^(?:now|just now|working|waiting|queued|starting|connecting|reconnecting|preparing|input|approval|question|done|failed|error|interrupted|stopped|paused|draft|new|unread|snoozed|settled|woke|pinned|\+?\d+\+?|show \d+ more|show (?:more|less))$/i;
+/** T3's names for where a thread runs, next to the machine's. */
+const CHECKOUT = /\b(?:checkout|worktree)$/i;
 const SCHEDULE = /^(daily|weekly|hourly|monthly|every|weekdays|weekends|runs|next|last|paused|at )/i;
 
 export function createDemoMode(doc) {
@@ -89,44 +93,60 @@ export function createDemoMode(doc) {
   /** T3's inline letter badges (an <svg> with a <text>): the stand-in's initials. */
   function coverSvgBadge(container, project) {
     if (!container || !project) return;
-    for (const text of container.querySelectorAll("svg text")) {
-      eachText(text, (n) => swap(n, () => projectInitials(project)));
+    for (const svg of container.querySelectorAll("svg")) {
+      // T3 may give each letter its own node: the first gets the initials, the rest go blank.
+      let first = true;
+      for (const text of svg.querySelectorAll("text")) {
+        eachText(text, (n) => {
+          const initials = first ? projectInitials(project) : "";
+          first = false;
+          swap(n, () => initials);
+        });
+      }
     }
   }
 
+  /**
+   * Every sidebar row. T3 has several row shapes and changes them often, so a
+   * row is covered by default: any text that is not known to be harmless (a
+   * time, a count, a status word, an action button) gets a stand-in, whatever
+   * element holds it. What a text is comes from the row's aria-label ("title,
+   * project"), not from T3's classes.
+   */
   function sidebar(inner) {
     if (!inner) return;
     for (const row of inner.querySelectorAll(T3_SELECTORS.sidebarRow)) {
       const key = row.getAttribute(T3_SELECTORS.sidebarRowAttr) ?? "";
-      if (key.startsWith(SIDEBAR_ROW_PREFIX.folder)) {
-        let project = "";
-        eachText(row, (n) => {
-          swap(n, named("project"));
-          project ||= n.nodeValue.trim();
+      if (key.startsWith(SIDEBAR_ROW_PREFIX.shelf)) continue; // Working, Snoozed, Settled
+      const aria = (row.getAttribute("aria-label") ?? "").trim();
+      const thread = Boolean(aria) && row.getAttribute("role") === "button";
+      const project = thread && aria.includes(", ") ? aria.slice(aria.lastIndexOf(", ") + 2) : "";
+      const bot = row.hasAttribute(T3PLUS.botAttr);
+      let shown = "";
+      eachText(row, (n, parent) => {
+        if (parent.closest("svg")) return; // a badge's letters: coverSvgBadge below
+        swap(n, (value) => {
+          const core = value.trim();
+          if (isNeutral(core) || ROW_WORDS.test(core)) return value;
+          const action = parent.closest("button");
+          if (action && action !== row) return value;
+          if (!thread) return named("project")(value); // a project folder or a thread group
+          // The title comes before the project in the label; a cut-off label still opens with it.
+          const isTitle = aria === core || aria.startsWith(`${core},`);
+          if (isTitle && bot) return value; // t3+ shows the bot's own stand-in
+          if (isTitle) return named("title")(value);
+          if (core === project) return named("project")(value);
+          // On the last line, a leading icon means the machine; otherwise it is a branch.
+          const kind = book.kindOf(core) ?? (parent.parentElement?.firstElementChild?.tagName?.toLowerCase() === "svg" ? "machine" : "branch");
+          return named(kind)(value);
         });
-        coverBadge(row.querySelector("img"), project);
-        continue;
-      }
-      if (row.getAttribute("role") !== "button") continue;
-      // Every row shape (card, slim, folder) shows its title in an aria-hidden [dir] span.
-      if (!row.hasAttribute(T3PLUS.botAttr)) eachText(row.querySelector('span[aria-hidden="true"][dir]'), (n) => swap(n, named("title")));
-      const body = row.querySelector(T3_SELECTORS.rowBody);
-      if (!body) continue;
-      const top = body.querySelector(T3_SELECTORS.rowTopLine);
-      const projectEl = top?.querySelector(T3_SELECTORS.rowProject);
-      eachText(projectEl, (n) => swap(n, named("project")));
-      const project = projectEl?.textContent ?? "";
-      coverBadge(top?.querySelector(":scope > img, :scope > span > img"), project);
-      coverSvgBadge(top?.firstElementChild, project);
-      const meta = body.querySelector(":scope > .mt-0\\.5");
-      if (meta) {
-        // A leading icon means an environment (machine); otherwise a branch.
-        const kind = meta.firstElementChild?.tagName?.toLowerCase() === "svg" ? "machine" : "branch";
-        for (const child of meta.children) {
-          if (child.getAttribute("aria-hidden") === "true" || child.tagName.toLowerCase() === "svg") continue;
-          eachText(child, (n) => swap(n, named(kind)));
-        }
-      }
+        if (!thread) shown ||= n.nodeValue.trim();
+      });
+      const name = thread ? (project && !isNeutral(project) ? book.fake("project", project) : "") : shown;
+      if (!name) continue;
+      const image = [...row.querySelectorAll("img")].find((img) => badgeInfo(img.src));
+      coverBadge(image, name);
+      coverSvgBadge(row, name);
     }
   }
 
@@ -172,7 +192,7 @@ export function createDemoMode(doc) {
   /** T3's run-context control ("Run context: studio-mac, Local checkout"): its label is the machine. */
   function runContexts(root) {
     for (const control of root.querySelectorAll('[data-composer-context-control][aria-label^="Run context"] [data-composer-label], [data-composer-context-control]:not([aria-label]) [data-composer-label]')) {
-      eachText(control, (n) => swap(n, named("machine")));
+      eachText(control, (n) => swap(n, (value) => (CHECKOUT.test(value.trim()) ? value : (knownOr("machine")(value)))));
     }
   }
 
@@ -190,7 +210,21 @@ export function createDemoMode(doc) {
           swap(n, named("automation"));
         });
       } else {
-        eachText(section, (n) => swap(n, knownOr(null)));
+        const cut = new Set(); // branch controls whose long name T3 splits in two
+        eachText(section, (n, parent) => swap(n, (value) => {
+          const core = value.trim();
+          const control = parent.closest('[aria-label^="Branch: "]');
+          const full = control?.getAttribute("aria-label").slice("Branch: ".length).trim();
+          if (full && core !== full && full.includes(core)) {
+            // The first half shows the whole stand-in, the other half nothing.
+            if (cut.has(control)) return "";
+            cut.add(control);
+            return book.fake("branch", full);
+          }
+          // A branch: named by its control, or one word joined like a branch, folder or repository.
+          const branch = parent.closest('[aria-label^="Branch"]') || /^[^\s]*[A-Za-z][-_/.][^\s]*$/.test(core);
+          return branch && !isNeutral(core) ? knownOr("branch")(value) : knownOr(null)(value);
+        }));
       }
     }
   }

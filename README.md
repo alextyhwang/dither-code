@@ -1,52 +1,75 @@
 # t3+
 
-t3+ is a Chrome extension for the [T3 Code](https://t3.codes) web app. It adds a pixel-art
-glow behind a glass composer, usage widgets on the new-thread page, bot threads that look
-like chat contacts, profile tabs for the sidebar, and a screenshot mode that swaps your
-thread and project names for made-up ones.
+t3+ gives [T3 Code](https://t3.codes) a pixel-art look and a few things it's missing: usage
+graphs, bot threads that look like chat contacts, sidebar profiles, and a screenshot mode that
+hides your private names. It's a Chrome extension for the web app, with an experimental
+version for the [desktop app](docs/desktop.md).
 
-It only styles the page T3 already renders. There's no fork of T3, and the extension never
-writes anything to T3.
+It only styles the page T3 already renders. There's no fork of T3, and it never writes
+anything to T3.
 
 ![t3+ on T3 Code's new-thread page: the dithered glow, glass composer and usage widgets](docs/images/home.png)
 
-<sub>Screenshot mode is on in these images, so every name is a stand-in.</sub>
+<sub>The names and usage numbers in these pictures are made up.</sub>
 
 t3+ is an unofficial, personal project, not made by or affiliated with the T3 Code team.
 T3 changes often, so an update can break part of it until it's fixed here.
 
 ## What it adds
 
-- A dithered glow sits behind a see-through composer. Pick Bayer, Grain or Spectrum
-  pixels, a smooth gradient, one of the bundled Aurora, Contours and Facets wallpapers,
-  or your own image. It follows your T3 theme color and shrinks smoothly to the bottom
-  of the pane when you open a thread.
-- Usage widgets under the new-thread composer show your Codex and Claude weekly pools
-  with a projection to the next reset, a tokens-per-day heatmap, and T3's usage and spend
-  chart, all drawn in the same pixel style, plus optional Weather and Status cards. The
-  current provider's pool also appears in T3's thread details panel.
-- T3's Usage page gets the same look: compact dithered limit bars in one panel per
-  provider, with your pool's graph on top when you publish the usage feed, and Cost and
-  Tokens charts that zoom between time ranges. Each part has a switch in Settings.
-- Add `[[t3plus:bot:v1]]` to a thread's title and it shows up like a chat contact:
-  a pixel face that reacts to the thread's status, a clean name, and what it's doing
-  (approvals and questions first, then running work) or its next scheduled update.
-  Scheduled threads you list as routines get the same treatment under a Routines header.
-- Profile tabs (All, Work, Personal and so on) above the thread list hide the rows
-  outside the selected profile. Right-click a project folder to move it to a profile.
-- An optional Assistant group gives one project its own row at the top of the thread
-  list, which opens its new-thread page, with the project's threads under it. See
+### Usage you can read at a glance
+
+T3's Usage page gets one panel per provider, with every limit as a compact dithered bar. Set up
+the [usage feed](docs/setup.md) and each panel starts with a graph of your whole Claude or Codex
+pool: what's left, when it runs out at your usual pace, and when it refills. Scroll or pinch a
+graph to zoom from the week in to a single day.
+
+![T3's Usage page with Claude and Codex panels: a pool graph above compact Session and Weekly bars](docs/images/usage-limits.png)
+
+The Cost and Tokens charts are dithered too, and picking another time range zooms through time
+to it.
+
+![The Tokens chart zooming from 30 days to 7 days, to the past 24 hours, and out to 90 days](docs/images/usage-zoom.gif)
+
+With the feed, the same pools, a tokens-per-day heatmap and optional Weather and Status cards sit
+under the new-thread composer, and the current provider's pool shows in thread details.
+
+### A calmer sidebar
+
+- **Bots.** Add `[[t3plus:bot:v1]]` to a thread's title and it shows up like a chat contact: a
+  pixel face that reacts to its status, a clean name, and what it's doing or when it runs next.
+- **Routines.** Scheduled threads sit side by side in groups, like pinned chats. A badge shows
+  only what wants you, or the time to the next run.
+- **Profiles.** Tabs such as All, Work and Personal hide everything else. Right-click any
+  thread to move its project to a profile.
+- **Title first.** Rows lead with the title, and settling a thread opens the next one you see.
+- **Assistant group.** Give one project its own row at the top, with its threads under it. See
   [docs/assistant-group.md](docs/assistant-group.md).
-- A floating browser preview sits below thread details and can expand into the upper
-  chat column. See [docs/floating-preview.md](docs/floating-preview.md).
-- In screenshot mode (Alt+Shift+D), thread titles, projects, branches, machines,
-  profiles, bots and message text turn into believable stand-ins, while widgets, icons and
-  times stay real. Press the shortcut again and everything comes back. Only the visible text
-  changes, so T3's data is never touched.
-- Thread rows show the title first (optional), and there's a compact sidebar
-  header, and a t3+ page in T3's Settings with a live preview (the toolbar icon opens it).
+
+### A look you can change
+
+A dithered glow sits behind a see-through composer. Pick Bayer, Grain or Spectrum pixels, a
+smooth gradient, one of the bundled Aurora, Contours and Facets wallpapers, or your own image.
+It follows your T3 theme color. A [floating browser preview](docs/floating-preview.md) can sit
+below thread details or expand over the chat.
+
+### Screenshot mode
+
+Press **Alt+Shift+D** and thread titles, projects, branches, machines, profiles, bots and
+message text turn into believable stand-ins. Press it again and everything comes back. Only the
+visible text changes, so T3's data is never touched.
 
 ![A thread in screenshot mode, with the Claude pool in the thread details panel](docs/images/thread.png)
+
+Widgets, usage numbers, pictures in messages and T3's side panels stay real, so check a picture
+before you share it.
+
+### A switch for each part
+
+The t3+ page in T3's Settings has a live preview and turns each feature on or off. The toolbar
+icon opens it.
+
+![The t3+ settings: switches for profile tabs, bot rows, screenshot mode, usage widgets and the Usage page](docs/images/settings.png)
 
 ## Install
 
@@ -57,13 +80,19 @@ T3 changes often, so an update can break part of it until it's fixed here.
 3. Click Load unpacked and pick the unzipped folder.
 4. Reload https://app.t3.codes and click the t3+ toolbar icon to open its settings.
 
-The glow, composer, wallpapers, screenshot mode and bot faces work right away. The usage
-widgets, bot status and profile tabs read small JSON files that you publish from the
-machine running T3, and they need a build that knows where those files are.
-[docs/setup.md](docs/setup.md) explains both.
+The glow, composer, wallpapers, screenshot mode, bot faces and the Usage page's bars and charts
+work right away. The pool graphs, usage widgets, bot status and profile tabs read small JSON
+files that you publish from the machine running T3, and they need a build that knows where
+those files are. [docs/setup.md](docs/setup.md) explains both.
 
 To update, unzip the new release over the old folder, click reload on the t3+ card in
 `chrome://extensions`, and reload the T3 tab. Your settings carry over.
+
+### T3 Code desktop app (experimental)
+
+A script can add t3+ to a copy of the desktop app's interface, which you then choose in the
+app under View > Use Custom Frontend. The feeds, Tasks and Calendar don't work there, and a
+custom frontend has the app's full access. [docs/desktop.md](docs/desktop.md) has the steps.
 
 ### Building from source
 

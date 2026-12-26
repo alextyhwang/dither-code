@@ -14,6 +14,7 @@ import {
 } from "./config.js";
 import { createBuilder, setText, syncAttr, uniqueId as id } from "./dom.js";
 import { CONFIG_SOURCES } from "./remoteConfig.js";
+import { isDesktopApp } from "./route.js";
 
 /**
  * Finds where the t3+ section goes on Settings -> Appearance: the container of
@@ -48,6 +49,7 @@ export function ensurePanelMounted(container, panel) {
  */
 export function createAppearancePanel(doc, actions, { assetUrl = (path) => path } = {}) {
   const h = createBuilder(doc);
+  const desktop = isDesktopApp(doc.defaultView);
   const row = ({ title, description, control, extra }) => {
     const titleId = id("row-title");
     return h("div", { class: "t3plus-row", role: "group", "aria-labelledby": titleId }, [
@@ -326,7 +328,8 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     row({ title: "Bot rows", description: "Threads marked as bots show a face, their workload and next scheduled update.", control: botsToggle }),
     row({ title: "Screenshot mode", description: "Swap thread titles, projects, branches, profiles and message text for believable stand-ins, to share the UI without personal details. Widgets stay real. Nothing in T3 changes. Shortcut: Alt+Shift+D.", control: demoToggle }),
     row({ title: "Title first", description: "Thread rows show the title on top, then project and branch on one line.", control: titleFirstToggle }),
-    row({ title: "Compact sidebar header", description: "Hide the T3 Code logo row and put the sidebar button before the breadcrumbs.", control: compactToggle }),
+    // The desktop app always keeps the logo row (app.js syncCompactHeader).
+    desktop ? null : row({ title: "Compact sidebar header", description: "Hide the T3 Code logo row and put the sidebar button before the breadcrumbs.", control: compactToggle }),
     row({ title: "Usage widgets", description: "Pools, activity and usage under the new-thread composer, and the current provider's pool in thread details (Usage limits).", control: homeToggle }),
     row({ title: "Usage page limits", description: "On T3's Usage page, Limits: one panel per provider, with its pool graph and compact dithered bars. Off shows T3's own.", control: usageLimitsToggle }),
     row({ title: "Usage page charts", description: "On T3's Usage page, Cost and Tokens: the chart in dither pixels, zooming between time ranges. Off shows T3's own.", control: usageChartsToggle }),
@@ -344,7 +347,9 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
         control: [sourceGroup, refreshButton],
         extra: h("div", {}, [sourceSummary, sourceDiagnostic, sourceErrors, localBlock, configStatus]),
       }),
-      row({ title: "Backup", description: "Settings already carry over between versions (fixed extension ID, Chrome Sync). Export a file to also keep an uploaded image.", control: [exportButton, importButton, importFile] }),
+      row({ title: "Backup", description: desktop
+        ? "Settings stay in this app. To bring them over from the browser extension, export a file there and import it here."
+        : "Settings already carry over between versions (fixed extension ID, Chrome Sync). Export a file to also keep an uploaded image.", control: [exportButton, importButton, importFile] }),
       row({ title: "Reset", description: "Restore appearance defaults. A stored upload is kept until you remove it.", control: resetButton }),
     ]),
   ]);
@@ -489,7 +494,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const projectsCard = h("div", { class: "t3plus-card" }, [
     row({
       title: "Project profiles",
-      description: "The profile tab each project shows under. Right-click a project folder or any of its threads in the sidebar to change it there. Server file keeps what t3plus.json says. Saved in this browser and Chrome Sync.",
+      description: `The profile tab each project shows under. Right-click a project folder or any of its threads in the sidebar to change it there. Server file keeps what t3plus.json says. Saved in this ${desktop ? "app" : "browser and Chrome Sync"}.`,
       extra: h("div", {}, [projectsEmpty, projectsList, projectStatus]),
     }),
   ]);
@@ -562,7 +567,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const titleId = id("title");
   const section = h("section", { id: T3PLUS.panelId, class: "t3plus-section", "aria-labelledby": titleId }, [
     h("div", { class: "t3plus-section-header" }, [
-      h("h2", { class: "t3plus-section-title", id: titleId }, ["t3+", h("span", { class: "t3plus-badge", text: "Extension" })]),
+      h("h2", { class: "t3plus-section-title", id: titleId }, ["t3+", h("span", { class: "t3plus-badge", text: desktop ? "Desktop" : "Extension" })]),
     ]),
     lookCard,
     h("h3", { class: "t3plus-subsection-title", text: "Features" }),
