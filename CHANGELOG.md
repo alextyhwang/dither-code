@@ -2,7 +2,15 @@
 
 Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
-## Unreleased
+## 0.30.0 (2026-12-26)
+
+- **One command for the desktop app (experimental):** paste one `node` line to install t3+ in
+  T3 Code for macOS or Windows. It explains the access t3+ gets, asks first, sets the custom
+  frontend for you and opens the app. The same line updates it, or removes it with ` remove`
+  after it. See `docs/desktop.md`.
+- In the desktop app, the t3+ page says when T3 Code is newer than your copy.
+- Not tested on a real Mac yet. If something looks wrong, **View > Restore Bundled Frontend**
+  brings back the normal app.
 
 ## 0.29.0 (2026-12-26)
 

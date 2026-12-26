@@ -13,6 +13,7 @@ import {
   WALLPAPERS,
 } from "./config.js";
 import { createBuilder, setText, syncAttr, uniqueId as id } from "./dom.js";
+import { INSTALL_COMMAND } from "./desktop/command.js";
 import { CONFIG_SOURCES } from "./remoteConfig.js";
 import { isDesktopApp } from "./route.js";
 
@@ -564,6 +565,14 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     projectsList.hidden = profileCount === 0;
   }
 
+  // Desktop only: T3 Code was updated after this copy was made (src/desktop/staleNotice.js).
+  const staleText = h("p", { class: "t3plus-row-desc" });
+  const staleDismiss = h("button", { type: "button", class: "t3plus-button", text: "Dismiss" });
+  staleDismiss.addEventListener("click", () => actions.dismissStaleNotice());
+  const staleNotice = h("div", { class: "t3plus-stale" }, [
+    h("div", { class: "t3plus-stale-main" }, [staleText, h("code", { class: "t3plus-stale-command", text: INSTALL_COMMAND })]), staleDismiss,
+  ]);
+
   const titleId = id("title");
   const section = h("section", { id: T3PLUS.panelId, class: "t3plus-section", "aria-labelledby": titleId }, [
     h("div", { class: "t3plus-section-header" }, [
@@ -594,6 +603,9 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
 
   function update(state) {
     const { settings, image, imageUrl, message } = state;
+    if (!state.staleCopy) staleNotice.remove();
+    else if (!staleNotice.isConnected) lookCard.before(staleNotice);
+    if (state.staleCopy) setText(staleText, `T3 Code is now ${state.staleCopy.running}, but this copy was made from ${state.staleCopy.made}. To refresh it, run this in a terminal:`);
     const g = settings.composerGradient;
     backgroundToggle.setAttribute("aria-checked", String(g.enabled));
     for (const [value, input] of Object.entries(modeInputs)) input.checked = g.mode === value;

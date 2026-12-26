@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-desktop/
+dist-install/
 release/
 harness/out/
 scratch_*.py

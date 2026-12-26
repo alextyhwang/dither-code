@@ -1,11 +1,12 @@
 // Builds the unpacked extension into dist/.
 //   node build.mjs           one build
 //   node build.mjs --watch   rebuild on change (reload the extension in chrome://extensions after)
-//   node build.mjs --desktop the files for T3's desktop app, into dist-desktop/ (docs/desktop.md)
+//   node build.mjs --desktop the files for T3's desktop app, into dist-desktop/ and dist-install/ (docs/desktop.md)
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import * as esbuild from "esbuild";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -62,6 +63,28 @@ async function buildDesktop() {
   await cp(join(root, "docs/desktop.md"), join(out, "README.md"));
   await cp(join(root, "LICENSE"), join(out, "LICENSE"));
   console.log(`t3+: built ${out}`);
+  await buildInstaller(payload, files);
+}
+
+// dist-install/install.mjs: one file that the one-line command downloads and runs
+// (src/desktop/command.js). It holds stamp.mjs and exactly the t3plus/ files above.
+async function buildInstaller(payload, files) {
+  const contents = {};
+  for (const name of ["files.json", ...Object.keys(files).sort()]) contents[name] = (await readFile(join(payload, name))).toString("base64");
+  const outfile = join(root, "dist-install/install.mjs");
+  await rm(dirname(outfile), { recursive: true, force: true });
+  await esbuild.build({
+    entryPoints: [join(root, "tools/desktop/entry.mjs")],
+    outfile,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node18", // so an old Node gets install.mjs's own message
+    legalComments: "none",
+    logLevel: "info",
+    define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(gzipSync(JSON.stringify(contents), { level: 9 }).toString("base64")) },
+  });
+  console.log(`t3+: built ${outfile}`);
 }
 
 if (process.argv.includes("--desktop")) {

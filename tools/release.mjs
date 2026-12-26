@@ -1,9 +1,10 @@
 // Packages dist/ as the release ZIP and dist-desktop/ as a second one, and
-// publishes both as a GitHub release.
+// publishes both, with the one-command install.mjs, as a GitHub release.
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { INSTALL_COMMAND } from "../src/desktop/command.js";
 import { writeZip } from "./zip.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -29,7 +30,11 @@ export function releaseNotes(info) {
 
 Unzip the download into your extension folder, reload t3+ in chrome://extensions (Developer mode), then refresh https://app.t3.codes.
 
-For the T3 Code desktop app (experimental), use the t3plus-desktop ZIP and the README inside it.
+For the T3 Code desktop app (experimental, macOS and Windows), paste this in a terminal with Node 20 or newer. It explains the access t3+ gets and asks first:
+
+    ${INSTALL_COMMAND}
+
+The t3plus-desktop ZIP does the same by hand; see the README inside it.
 `;
 }
 
@@ -50,12 +55,15 @@ export async function packageRelease({ cwd = root, info } = {}) {
   const desktopName = `t3plus-desktop-${info.tag}.zip`;
   const desktop = { name: desktopName, path: join(directory, desktopName) };
   await writeZip(join(cwd, "dist-desktop"), `t3plus-desktop-${info.tag}`, desktop.path);
+  // The same name in every release: the command asks for releases/latest/download/install.mjs.
+  const installer = { name: "install.mjs", path: join(directory, "install.mjs"), type: "text/javascript" };
+  await copyFile(join(cwd, "dist-install", "install.mjs"), installer.path);
   const notes = releaseNotes(info);
   await writeFile(join(directory, "notes.md"), notes);
-  return { name, path, notes, extras: [desktop] };
+  return { name, path, notes, extras: [desktop, installer] };
 }
 
-/** A draft is published only after its ZIPs are uploaded; reruns resume drafts. */
+/** A draft is published only after its files are uploaded; reruns resume drafts. */
 export async function publishRelease({ cwd = root, repository = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN,
   target = process.env.GITHUB_SHA, fetchImpl = fetch, pack = packageRelease, log = console.log } = {}) {
   const info = await releaseInfo(cwd);
@@ -82,12 +90,12 @@ export async function publishRelease({ cwd = root, repository = process.env.GITH
     release = await request(endpoint, { method: "POST", ...json({ tag_name: info.tag, target_commitish: target, name: `t3+ ${info.version}`, body: artifact.notes, draft: true }) });
   }
   if (!Number.isSafeInteger(release.id)) throw new Error("GitHub returned an invalid release ID.");
-  for (const { name, path } of [artifact, ...(artifact.extras ?? [])]) {
+  for (const { name, path, type = "application/zip" } of [artifact, ...(artifact.extras ?? [])]) {
     for (const asset of release.assets ?? []) {
       if (asset.name === name) await request(`${endpoint}/assets/${asset.id}`, { method: "DELETE" });
     }
     await request(`https://uploads.github.com/repos/${repository}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`, {
-      method: "POST", headers: { "Content-Type": "application/zip" }, body: await readFile(path),
+      method: "POST", headers: { "Content-Type": type }, body: await readFile(path),
     });
   }
   release = await request(`${endpoint}/${release.id}`, { method: "PATCH", ...json({ draft: false, make_latest: "true" }) });

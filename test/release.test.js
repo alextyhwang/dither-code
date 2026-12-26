@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { INSTALL_COMMAND } from "../src/desktop/command.js";
 import { publishRelease, releaseInfo, releaseNotes } from "../tools/release.mjs";
 
 async function fixture() {
@@ -19,6 +20,7 @@ test("release metadata validates matching versions and uses only that changelog 
     const info = await releaseInfo(f.cwd);
     assert.deepEqual(info, { version: "1.2.3", tag: "v1.2.3", changes: "- Fixed it." });
     assert.match(releaseNotes(info), /^- Fixed it\./);
+    assert.ok(releaseNotes(info).includes(INSTALL_COMMAND));
     await writeFile(join(f.cwd, "manifest.json"), '{"version":"1.2.4"}');
     await assert.rejects(releaseInfo(f.cwd), /versions must match/);
     await writeFile(join(f.cwd, "package.json"), '{"version":"1.2.4"}');
@@ -94,18 +96,18 @@ test("an interrupted draft is resumed, but a failed upload never publishes it", 
   } finally { await f.clean(); }
 });
 
-test("every ZIP is uploaded before the release is published", async () => {
+test("every file is uploaded before the release is published", async () => {
   const f = await fixture();
   try {
     const path = join(f.cwd, "fixture.zip");
     await writeFile(path, "zip bytes");
     const calls = [];
     await publishRelease({ cwd: f.cwd, repository: "example/extension", token: "fixture-token", target: "a".repeat(40), log() {},
-      pack: async () => ({ name: "extension.zip", path, notes: "Notes", extras: [{ name: "desktop.zip", path }] }),
-      fetchImpl: async (url, { method = "GET" }) => {
-        calls.push(`${method} ${new URL(url).search}`);
+      pack: async () => ({ name: "extension.zip", path, notes: "Notes", extras: [{ name: "desktop.zip", path }, { name: "install.mjs", path, type: "text/javascript" }] }),
+      fetchImpl: async (url, { method = "GET", headers }) => {
+        calls.push(`${method} ${new URL(url).search}${url.includes("uploads.") ? ` ${headers["Content-Type"]}` : ""}`);
         return { status: calls.length === 1 ? 404 : 200, ok: calls.length > 1, json: async () => ({ id: 5, draft: true }) };
       } });
-    assert.deepEqual(calls, ["GET ", "POST ", "POST ?name=extension.zip", "POST ?name=desktop.zip", "PATCH "]);
+    assert.deepEqual(calls, ["GET ", "POST ", "POST ?name=extension.zip application/zip", "POST ?name=desktop.zip application/zip", "POST ?name=install.mjs text/javascript", "PATCH "]);
   } finally { await f.clean(); }
 });
