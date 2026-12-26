@@ -29,7 +29,7 @@ because only your own devices can open it:
 | File | Written by | Used for |
 | --- | --- | --- |
 | `t3plus.json` | hand, or an agent in the thread named in its `controlThread` | profile tabs, bot marker, the routines list (read by `server/publish_bot_feed.py`) |
-| `t3plus-bots.json` | `server/publish_bot_feed.py` | each bot's status and next scheduled update; the Assistant's project threads and sub-thread counts |
+| `t3plus-bots.json` | `server/publish_bot_feed.py` | each bot's status and next scheduled update, and each routine's project name (its group); the Assistant's project threads and sub-thread counts |
 | `t3plus-home.json` | `server/publish_home.py` | the usage widgets |
 | `t3plus-immich.json` | `server/publish_immich_feed.py` | recent photos and Immich service status; nothing reads it since the Immich widget was removed in 0.20.0 |
 
@@ -130,8 +130,10 @@ The extension only reads this file. `harness/t3plus.harness.json` is a working e
 | `routines` | the threads that are routines (docs/assistant-group.md): thread ids, `<environmentId>:<threadId>` keys, or scheduled task ids (`task_id` in T3's `scheduled_tasks`; use one for a schedule that starts a new thread each run). Read by the bot feed publisher within 2 minutes. Nothing else is a routine, however it is scheduled |
 | `botMarker` | optional replacement for the bot marker: one `[[...]]` token without spaces. If a restored local marker matches no visible rows, t3+ falls back to its built-in marker for default-marked rows; a custom marker that matches a row stays authoritative |
 
-**Project profiles in t3+.** Right-click a project folder in the sidebar and pick a
-profile under **Profile**, or set it in Settings > t3+ > Project profiles. That project
+**Project profiles in t3+.** Right-click a project folder, or any thread row (T3's
+flat sidebar has no folders; the menu reads **Profile · *project***), and pick a
+profile, or set it in Settings > t3+ > Project profiles, which lists every project
+seen as a folder or on a thread row. That project
 moves into the chosen profile and out of the others, on top of `t3plus.json` (for an
 `includeAll` profile it is excluded, for the others added or removed from `projects`).
 **Server file** in Settings drops the choice. Choices live in `chrome.storage.local`

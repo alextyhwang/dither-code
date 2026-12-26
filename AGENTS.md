@@ -18,6 +18,10 @@
   Tailwind class, and run `node tools/liveRows.mjs` on a tab of each before changing
   row CSS (`docs/setup.md`, Live tests).
 
+- T3 changes its Usage page markup without notice, and unit fixtures cannot see it. Run
+  `node tools/liveUsage.mjs` on a `/usage` tab of each T3 build before changing
+  `src/usagePage.js`, `src/usageDither.js` or their CSS.
+
 ## Releasing
 
 1. Bump the version in `package.json`, `package-lock.json` and `manifest.json`, and add

@@ -14,8 +14,8 @@ import {
 } from "../src/homeData.js";
 import { T3PLUS } from "../src/config.js";
 import { createTooltip } from "../src/homeTooltip.js";
-import { HEAT_WEEKS } from "../src/homeWidgets.js";
-import { createApp, createDom, createFakeChromeStorage, createFakeRemote } from "./helpers.js";
+import { createHomeView, HEAT_WEEKS } from "../src/homeWidgets.js";
+import { createApp, createDom, createFakeChromeStorage, createFakeRemote, settle } from "./helpers.js";
 
 const NOW = new Date(2026, 10, 12, 1, 0, 0); // Thu Nov 12 2026, local
 const FEED = {
@@ -191,6 +191,138 @@ test("app: four compact cards mount under the hero composer (and only there) and
     assert.equal(doc.documentElement.hasAttribute(T3PLUS.homeAttr), false);
   } finally {
     app.stop();
+  }
+});
+
+// T3's Usage page as app.t3.codes renders it (2026-12-25): a dialog on <body>
+// with the metric tabs, and a Limits tab without any chart. `dialog: false` is
+// the older full-size page, whose scroll area has no presentation box.
+const usagePage = ({ tab, dialog = true }) => {
+  const column = `<div class="mx-auto flex w-full flex-col gap-6 max-w-5xl">${tab === "Limits"
+    ? `<div class="flex flex-col gap-8">${["Antigravity", "Claude", "Codex"].map((name) => `<section id="${name}"><div><h2><svg></svg>${name}</h2></div>${["Session", "Weekly", { Claude: "Fable", Codex: "Monthly" }[name]].filter(Boolean).map((limit) => `<div class="limit"><div><span>${limit}</span></div><div class="@container/pool min-w-0"><div><button aria-label="A: 5% left"></button></div></div></div>`).join("")}</section>`).join("")}</div>`
+    : '<section id="native"><svg role="img" aria-label="Daily processed tokens by provider"></svg></section>'}</div>`;
+  const page = `
+    <div><nav aria-label="Usage breadcrumb"><h1>Usage</h1></nav>
+      ${["Cost", "Tokens", "Limits"].map((t) => `<button data-slot="toggle" aria-pressed="${t === tab}" title="${t} (${t[0]})">${t}</button>`).join("")}
+      <button aria-label="Refresh ${tab === "Limits" ? "limits" : "usage"}"></button></div>
+    <div role="presentation"><div data-slot="scroll-area-viewport">${dialog ? `<div role="presentation">${column}</div>` : column}</div></div>`;
+  const sidebar = '<div data-slot="scroll-area-viewport"><div id="threads"></div></div>';
+  return `${sidebar}${dialog ? `<div role="presentation"><div role="dialog" aria-label="Usage">${page}</div></div>` : `<main>${page}</main>`}`;
+};
+const limitsFeed = (now) => {
+  const iso = (ms) => new Date(ms).toISOString();
+  const weekly = { label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: 20, resetsAt: iso(now.getTime() + 3 * 86400000) };
+  return parseHomeFeedText(JSON.stringify({ version: 1, generatedAt: iso(now.getTime()), projects: [], activity: {}, spend: {}, limits: {
+    claude: [{ id: "claude", label: "Claude", plan: "Claude Max", windows: [weekly] }],
+    codex: { accounts: [{ id: "codex", label: "Codex", plan: "ChatGPT Plus", windows: [weekly] }] },
+  } }));
+};
+
+for (const dialog of [true, false]) {
+  test(`app: T3's Limits tab (${dialog ? "dialog" : "full page"}): each pool's graph is inside its provider's section, above that section's limits`, async () => {
+    const dom = createDom("/usage", usagePage({ tab: "Limits", dialog }));
+    const doc = dom.window.document;
+    const feed = limitsFeed(new Date());
+    let loads = 0;
+    const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: { readCache: async () => null, load: async () => { loads += 1; return feed; } } });
+    const graphs = () => doc.querySelectorAll(".t3plus-limits-graph");
+    const themed = () => doc.querySelectorAll("[data-t3plus-usage-page], [data-t3plus-limits-section], [data-t3plus-limit-card]");
+    try {
+      await app.start();
+      app.watcher.flush();
+      await settle();
+      app.watcher.flush();
+      assert.ok(loads > 0, "the Limits tab reads the feed by itself");
+      for (const name of ["Claude", "Codex"]) {
+        const section = doc.getElementById(name);
+        assert.deepEqual([...section.children].map((el) => el.className), ["", "t3plus-limits-graph", "limit", "limit", "limit"], `${name}: heading, graph, then its limits`);
+        assert.equal(section.querySelectorAll(`.t3plus-w-${name.toLowerCase()} .t3plus-w-plot`).length, 1);
+        assert.equal(section.getAttribute("data-t3plus-limits-section"), name.toLowerCase());
+        assert.deepEqual([...section.querySelectorAll("[data-t3plus-limit-card]")].map((el) => [el.firstElementChild.textContent, el.getAttribute("data-t3plus-limit-card")]),
+          [["Session", ""], ["Weekly", ""], [name === "Claude" ? "Fable" : "Monthly", "hidden"]]);
+      }
+      assert.equal(graphs().length, 2, "no graph for a provider without a pool");
+      assert.equal(doc.getElementById("Antigravity").getAttribute("data-t3plus-limits-section"), "", "still in the theme");
+      const page = doc.querySelector('[data-t3plus-usage-page="limits"]');
+      assert.match(page.style.getPropertyValue("--t3plus-bar-mask"), /svg/);
+      assert.equal(doc.getElementById("threads").childElementCount, 0, "not in the sidebar's scroll area");
+
+      // T3 redraws the page for another tab: that one keeps T3's own layout.
+      const swap = (tab) => { doc.body.innerHTML = usagePage({ tab, dialog }); app.watcher.flush(); };
+      swap("Tokens");
+      assert.equal(graphs().length + themed().length, 0);
+      swap("Limits");
+      assert.equal(graphs().length, 2, "back on the Limits tab");
+      await app.actions.setHomeWidgets(false);
+      app.watcher.flush();
+      assert.equal(graphs().length, 2, "the page has its own switch, apart from the Usage widgets");
+      await app.actions.setUsagePage("limits", false);
+      app.watcher.flush();
+      assert.equal(graphs().length + themed().length, 0, "T3's page as it was with the switch off");
+      assert.equal(doc.querySelectorAll(".limit").length, 8, "T3's own limits stay");
+    } finally {
+      app.stop();
+    }
+  });
+}
+
+test("app: without a home feed the Limits tab still gets its panels and bars, and no empty graph", async () => {
+  const dom = createDom("/usage", usagePage({ tab: "Limits" }));
+  const doc = dom.window.document;
+  const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: null });
+  try {
+    await app.start();
+    app.watcher.flush();
+    assert.equal(doc.querySelectorAll(".t3plus-limits-graph").length, 0);
+    assert.equal(doc.getElementById("Claude").getAttribute("data-t3plus-limits-section"), "claude");
+    assert.equal(doc.querySelectorAll('[data-t3plus-limit-card=""]').length, 6);
+  } finally {
+    app.stop();
+    dom.window.close();
+  }
+});
+
+test("app: the Usage page's charts have their own switch, and T3's chart is back when it is off", async () => {
+  const dom = createDom("/usage", usagePage({ tab: "Tokens" }));
+  const doc = dom.window.document;
+  const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: null });
+  const ours = () => doc.querySelectorAll(".t3plus-usage-dither, [data-t3plus-usage-plot]").length;
+  try {
+    await app.start();
+    app.watcher.flush();
+    assert.equal(ours(), 2);
+    await app.actions.setUsagePage("charts", false);
+    app.watcher.flush();
+    assert.equal(ours(), 0);
+    await app.actions.setUsagePage("charts", true);
+    app.watcher.flush();
+    assert.equal(ours(), 2);
+  } finally {
+    app.stop();
+    dom.window.close();
+  }
+});
+
+test("app: Usage decorations clear when leaving the route and return on in-app navigation", async () => {
+  const dom = createDom("/usage", usagePage({ tab: "Limits" }));
+  const doc = dom.window.document;
+  const feed = limitsFeed(new Date());
+  const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: { readCache: async () => feed, load: async () => feed } });
+  try {
+    await app.start();
+    app.watcher.flush();
+    await settle();
+    app.watcher.flush();
+    assert.equal(doc.querySelectorAll(".t3plus-limits-graph").length, 2);
+    dom.window.history.pushState({}, "", "/env1/thread");
+    app.watcher.flush();
+    assert.equal(doc.querySelectorAll(".t3plus-limits-graph, [data-t3plus-usage-page], [data-t3plus-limits-section]").length, 0);
+    dom.window.history.pushState({}, "", "/usage");
+    app.watcher.flush();
+    assert.equal(doc.querySelectorAll(".t3plus-limits-graph").length, 2);
+  } finally {
+    app.stop();
+    dom.window.close();
   }
 });
 
@@ -439,6 +571,16 @@ test("the glow position changes instantly and the watcher skips its throttle rig
   watcher.stop();
 });
 
+test("a free account's monthly window is neither a week nor a session: it adds nothing to the pool", () => {
+  const now = Date.UTC(2026, 10, 12, 6);
+  const free = { label: "Free", plan: "ChatGPT Free", windows: [{ label: "Monthly", kind: "monthly", durationMins: 43200, usedPercent: 40, resetsAt: "2026-12-01T00:00:00Z" }] };
+  const withFree = JSON.parse(JSON.stringify(FEED));
+  const before = poolModel(parseHomeFeedText(JSON.stringify(withFree)), "codex", now);
+  withFree.limits.codex.accounts.push(free);
+  const after = poolModel(parseHomeFeedText(JSON.stringify(withFree)), "codex", now);
+  assert.deepEqual([after.cap, after.left, after.session], [before.cap, before.left, before.session]);
+});
+
 test("pool resets that land together read as one: two Max weeks an hour apart are +1,000%", async () => {
   const { groupResets } = await import("../src/homeData.js");
   const now = Date.UTC(2026, 11, 3, 22);
@@ -475,21 +617,21 @@ test("5-hour sessions: what is left, when it runs out at this session's pace or 
   const weekly = (used) => ({ label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: used, resetsAt: iso(now + 50 * hour) });
   const session = (used, resetIn) => ({ label: "Session", kind: "session", durationMins: 300, usedPercent: used, resetsAt: resetIn === null ? null : iso(now + resetIn) });
   // Avery: 2h into the session (resets in 3h), 40% used: 20%/h, out in 3h... exactly at the reset, so it lasts.
-  // Bello: 1h in (resets in 4h), 50% used: out in 1h, before the reset.
+  // Blair: 1h in (resets in 4h), 50% used: out in 1h, before the reset.
   // Team: its week is used up, so its session does not count.
   // Fresh: no session yet. Pro: no session window.
   const s = sessionModel([
     { label: "Avery", windows: [session(40, 3 * hour), weekly(10)] },
-    { label: "Bello", windows: [session(50, 4 * hour), weekly(10)] },
+    { label: "Blair", windows: [session(50, 4 * hour), weekly(10)] },
     { label: "Team", windows: [session(0, null), weekly(100)] },
     { label: "Fresh", windows: [session(0, null), weekly(0)] },
     { label: "Pro", windows: [weekly(5)] },
   ], now);
-  assert.deepEqual(s.accounts.map((a) => [a.label, a.left, a.out]), [["Avery", 60, false], ["Bello", 50, false], ["Fresh", 100, false]]);
+  assert.deepEqual(s.accounts.map((a) => [a.label, a.left, a.out]), [["Avery", 60, false], ["Blair", 50, false], ["Fresh", 100, false]]);
   assert.equal(s.accounts[0].outAt, null, "lasts until its reset");
   assert.equal(s.accounts[1].outAt, now + hour);
   assert.equal(s.accounts[2].resetAt, null, "not started");
-  assert.equal(s.next.label, "Bello", "the first to hit its limit");
+  assert.equal(s.next.label, "Blair", "the first to hit its limit");
   assert.deepEqual([s.limited, s.out, s.unlimited], [3, 0, 1]);
   // Every limited account at its limit: when the first comes back.
   const out = sessionModel([
@@ -510,6 +652,149 @@ test("5-hour sessions: what is left, when it runs out at this session's pace or 
   assert.deepEqual(soon.blocked, { from: now + hour, to: now + 2 * hour });
   const pro = sessionModel([{ label: "B", windows: [session(100, 2 * hour), weekly(30)] }, { label: "Pro", windows: [weekly(5)] }], now);
   assert.equal(pro.blocked, null, "an account without a 5-hour limit keeps the pool open");
+});
+
+test("used sessions without a reset timestamp remain visibly exhausted", async () => {
+  const { sessionModel } = await import("../src/homeData.js");
+  const now = Date.UTC(2026, 11, 25, 20);
+  const weekly = { label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: 20, resetsAt: new Date(now + 3 * 86400000).toISOString() };
+  const session = { label: "Session", kind: "session", durationMins: 300, usedPercent: 100, resetsAt: null };
+  const model = sessionModel([{ label: "Claude", plan: "Claude Max", windows: [session, weekly] }], now);
+  assert.equal(model.out, 1);
+  assert.equal(model.accounts[0].out, true);
+  assert.equal(model.accounts[0].resetAt, null);
+});
+
+/** A Home view with one Claude and/or Codex set of accounts, on the page. */
+const poolView = ({ claude = [], codex = null, now, variant, series = {} }) => {
+  const dom = createDom("/", "");
+  const view = createHomeView(dom.window.document, { variant });
+  dom.window.document.body.append(view.element);
+  const feed = parseHomeFeedText(JSON.stringify({ version: 1, generatedAt: now.toISOString(), projects: [], activity: {}, spend: {}, limits: { claude, codex: codex && { accounts: codex } }, ...series }));
+  view.update({ feed, profile: null, now, kind: "claude" });
+  return { dom, view };
+};
+const windowsAt = (now) => {
+  const iso = (inHours) => new Date(now.getTime() + inHours * 3600000).toISOString();
+  return {
+    weekly: (used, inHours = 72) => ({ label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: used, resetsAt: inHours === null ? null : iso(inHours) }),
+    session: (used, inHours) => ({ label: "Session", kind: "session", durationMins: 300, usedPercent: used, resetsAt: inHours === null ? null : iso(inHours) }),
+  };
+};
+
+test("pool charts zoom by redrawing the visible days, never by stretching the painted chart", async () => {
+  const now = new Date(2026, 11, 25, 20);
+  const { weekly } = windowsAt(now);
+  const { dom, view } = poolView({
+    now,
+    claude: [{ id: "c", label: "Claude", plan: "Claude Max", windows: [weekly(20)] }],
+    series: { claudeSeries: Array.from({ length: 160 }, (_, i) => [now.getTime() / 1000 - (160 - i) * 1800, 480 - i / 2, 500]) },
+  });
+  const frame = () => new Promise((resolve) => dom.window.requestAnimationFrame(() => resolve()));
+  const plot = view.element.querySelector(".t3plus-w-claude .t3plus-w-plot");
+  plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 72, right: 300, bottom: 72 });
+  const axis = () => [...view.element.querySelectorAll(".t3plus-w-claude .t3plus-w-axis span")].map((e) => e.textContent);
+  const fire = async (init) => {
+    const event = new dom.window.WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: 150, ...init });
+    plot.dispatchEvent(event);
+    await frame();
+    return event.defaultPrevented;
+  };
+  const nowLabel = () => plot.querySelector(".t3plus-w-now-label");
+  assert.equal(axis().length, 7, "the whole week");
+  assert.equal(nowLabel().style.left, "50%");
+  const week = axis();
+  const recordedWeek = plot.querySelector(".t3plus-w-line").getAttribute("d");
+
+  // Plain vertical scrolling zooms the chart too. At the widest bound, scrolling
+  // farther out leaves the page's own scroll behavior intact.
+  assert.equal(await fire({ deltaY: -80 }), true, "vertical scrolling zooms in");
+  assert.equal(await fire({ deltaY: 80, deltaX: 12 }), true, "vertical scrolling zooms back out");
+  plot.dispatchEvent(new dom.window.MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+  await frame();
+  assert.equal(await fire({ ctrlKey: true, deltaY: 100 }), false, "a pinch out at the week reaches the page");
+  assert.deepEqual(axis(), week, "the week is the widest view");
+
+  for (let i = 0; i < 40; i += 1) await fire({ ctrlKey: true, deltaY: -100 });
+  assert.deepEqual(axis(), ["12 PM", "6 PM", "Sat", "6 AM"], "one day, in hours, around the pointer");
+  assert.equal(nowLabel().style.left, "50%", "the time under the pointer stays put");
+  assert.notEqual(plot.querySelector(".t3plus-w-line").getAttribute("d"), recordedWeek, "the line is drawn again for the day");
+  const xs = [...plot.querySelectorAll(".t3plus-w-plot-svg path")].flatMap((p) => [...p.getAttribute("d").matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1])));
+  assert.ok(xs.every((x) => x >= 0 && x <= 300), "nothing is drawn outside the plot");
+  assert.equal(plot.querySelector("[style*='scale']"), null, "no stretched layer");
+  assert.equal(plot.querySelector(".t3plus-w-plot-svg").parentElement, plot, "the SVG stays in flow: it gives the plot its height");
+  assert.equal(plot.querySelector("canvas").parentElement, plot);
+
+  // The tooltip follows the zoom, and the zoom survives the minute repaint.
+  plot.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 150 }));
+  assert.match(dom.window.document.querySelector("#t3plus-tip").textContent, /now/);
+  assert.equal(await fire({ deltaX: 150 }), true, "sideways scrolling pans");
+  assert.equal(nowLabel().style.left, "0%", "half a day later");
+  for (let i = 0; i < 40; i += 1) await fire({ deltaX: 300 });
+  assert.equal(nowLabel(), null, "panned to the end of the week, past Now");
+
+  plot.dispatchEvent(new dom.window.MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+  await frame();
+  assert.deepEqual(axis(), week, "double click shows the week again");
+});
+
+test("chart view math: bounds, anchoring, clipping and axis labels", async () => {
+  const { FULL_VIEW, MIN_SPAN, axisTicks, clipSeries, panView, wheelView, zoomView } = await import("../src/poolChart.js");
+  assert.deepEqual(zoomView(FULL_VIEW, 0.5, 0.3), { start: 0, span: 1 });
+  assert.equal(zoomView(FULL_VIEW, 1000, 0.5).span, MIN_SPAN);
+  const near = zoomView(FULL_VIEW, 2, 0.25);
+  assert.ok(Math.abs(near.start + 0.25 * near.span - 0.25) < 1e-9, "the anchor's time does not move");
+  assert.equal(panView(near, 99).start, 0.5);
+  assert.equal(panView(near, -99).start, 0);
+  // Mac pinch deltas are small and many; a Windows wheel notch is one large step.
+  const pinch = wheelView(FULL_VIEW, { ctrlKey: true, deltaY: -4 }, 0.5, 300).span;
+  const notch = wheelView(FULL_VIEW, { ctrlKey: true, deltaY: -120 }, 0.5, 300).span;
+  assert.ok(pinch < 1 && pinch > 0.9);
+  assert.ok(notch < 0.75 && notch > 0.5);
+  assert.equal(wheelView(FULL_VIEW, { deltaX: 40, deltaY: 0 }, 0.5, 300), null, "nowhere to pan at the week");
+  assert.ok(wheelView(near, { shiftKey: true, deltaX: 0, deltaY: 30 }, 0.5, 300).start > near.start, "Shift+wheel pans");
+
+  assert.deepEqual(clipSeries([{ t: 0, left: 0 }, { t: 10, left: 100 }], 2, 5), [{ t: 2, left: 20 }, { t: 5, left: 50 }], "a segment longer than the view");
+  assert.deepEqual(clipSeries([{ t: 0, left: 0 }, { t: 10, left: 100 }], 20, 30), []);
+
+  const midnight = new Date(2026, 11, 26).getTime();
+  assert.deepEqual(axisTicks(midnight, midnight + 86400000).map((t) => t.text), ["Sat 6 AM", "12 PM", "6 PM"], "a view without a midnight label still names its day");
+  for (let days = 1; days <= 7; days += 0.25) assert.ok(axisTicks(midnight + 1, midnight + 1 + days * 86400000).length <= 7);
+});
+
+test("pool cards never list session or week limits; one status says when the pool stops or is back", () => {
+  const now = new Date(2026, 11, 25, 20);
+  const { weekly, session } = windowsAt(now);
+  const status = (windows, kind, plan, variant) => {
+    const list = windows.map((w, i) => ({ id: `${i}`, label: `A${i}`, plan, windows: w }));
+    const { dom, view } = poolView({ now, [kind]: list, variant });
+    if (variant) view.update({ feed: null, now, kind }) && view.update({ feed: parseHomeFeedText(JSON.stringify({ version: 1, generatedAt: now.toISOString(), limits: { claude: kind === "claude" ? list : [], codex: kind === "codex" ? { accounts: list } : null } })), now, kind });
+    const card = view.element.querySelector(`.t3plus-w-${kind}`);
+    assert.equal(card.querySelector(".t3plus-w-limit"), null);
+    assert.doesNotMatch(card.textContent, /Session|Week (back|used)/);
+    dom.window.close();
+    return card.querySelector(variant === "limits" ? ".t3plus-w-pool-status" : ".t3plus-w-aside").textContent.replace(/\s+/g, " ");
+  };
+  for (const [kind, plan] of [["claude", "Claude Pro"], ["claude", "Claude Max"], ["codex", "ChatGPT Plus"], ["codex", "ChatGPT Business"]]) {
+    for (const variant of [undefined, "pool", "limits"]) {
+      const of = (...accounts) => status(accounts, kind, plan, variant);
+      assert.equal(of([session(35, 1), weekly(20)]), "Lasts the week", plan);
+      assert.equal(of([session(100, 1), weekly(20)]), "5h limit · back 9:00 PM", plan);
+      assert.equal(of([session(100, null), weekly(20)]), "5h limit reached", plan);
+      assert.equal(of([session(50, 4), weekly(20)]), "Hits 5h limit 9:00 PM", plan);
+      assert.equal(of([session(0, null), weekly(100, 12)]), "Used up · back Sat 8:00 AM", plan);
+      assert.equal(of([session(100, 1), weekly(20)], [session(10, 4), weekly(20)]), "Lasts the week", "one account still has room");
+      assert.equal(of([session(100, 2), weekly(20)], [session(100, 1), weekly(20)]), "5h limit · back 9:00 PM", "the first one back");
+    }
+  }
+});
+
+test("a bar's dither fades from solid at its top edge to an even floor", async () => {
+  const { ditherFadeMaskUrl } = await import("../src/dither.js");
+  const mask = decodeURIComponent(ditherFadeMaskUrl());
+  const row = (y) => (mask.match(new RegExp(`M\\d ${y}h1v1h-1z`, "g")) ?? []).length;
+  assert.equal(row(0), 8);
+  assert.ok(row(16) + row(17) < 8 && row(16) + row(17) > 0);
 });
 
 test("heatmap masks: an ordered dither that lights more pixels per level, all of them at the top", async () => {

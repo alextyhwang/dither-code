@@ -25,6 +25,9 @@ T3 changes often, so an update can break part of it until it's fixed here.
   with a projection to the next reset, a tokens-per-day heatmap, and T3's usage and spend
   chart, all drawn in the same pixel style, plus optional Weather and Status cards. The
   current provider's pool also appears in T3's thread details panel.
+- T3's Usage page gets the same look: compact dithered limit bars in one panel per
+  provider, with your pool's graph on top when you publish the usage feed, and Cost and
+  Tokens charts that zoom between time ranges. Each part has a switch in Settings.
 - Add `[[t3plus:bot:v1]]` to a thread's title and it shows up like a chat contact:
   a pixel face that reacts to the thread's status, a clean name, and what it's doing
   (approvals and questions first, then running work) or its next scheduled update.

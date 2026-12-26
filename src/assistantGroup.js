@@ -1,9 +1,10 @@
 import { applyAvatarVars, botMood, botTitleLabel, isTopLevelThread, parseRowStatus, requestKind, resolveBotPresentation } from "./bots.js";
 import { environmentFromKey as envOf, threadIdFromKey } from "./threadKey.js";
 import { feedEntry, isEarlierRun } from "./botFeed.js";
-import { botSummaryText, groupWorkloadSummary, ROUTINE_RANK, routineState } from "./botSummary.js";
+import { botSummaryText, groupWorkloadSummary, ROUTINE_RANK, routineBadge, routineState } from "./botSummary.js";
 import { SIDEBAR_ROW_PREFIX, STORAGE_KEYS, T3_SELECTORS, T3PLUS } from "./config.js";
 import { createBuilder, setText, syncAttr } from "./dom.js";
+import { groupRoutines, holdOrder, orderKeys, shortRoutineName } from "./routineGroups.js";
 import { createKeyStore } from "./storage.js";
 
 // Bots and inbox rows (with the Assistant group). The owner keeps one
@@ -18,11 +19,13 @@ import { createKeyStore } from "./storage.js";
 //   Working          T3's shelf, including the Assistant's running threads;
 //                   running routines stay here as T3's own rows
 //   Routines        every other bot row and scheduled thread, whichever project
-//                   it lives in, by next run; folds like T3's shelves. A routine
-//                   T3 keeps in Snoozed or Settled (or in Working without
-//                   running) or does not render is drawn here from the feed,
-//                   and its shelf copy is hidden. Earlier runs of a schedule
-//                   that starts a new thread each run are hidden.
+//                   it lives in, by attention and next run, in groups (its
+//                   project, or a group name its title starts with:
+//                   routineGroups.js); folds like T3's shelves. t3+ draws
+//                   every routine here (a group's routines as tiles side by
+//                   side) and hides T3's own row for it, wherever T3 keeps it.
+//                   Earlier runs of a schedule that starts a new thread each
+//                   run are hidden.
 //   Snoozed / Settled   T3's own shelves, in T3's order, moved below Routines
 //
 // The Assistant's threads that sit elsewhere (Working while they run, Snoozed,
@@ -38,9 +41,11 @@ import { createKeyStore } from "./storage.js";
 // Rows stay T3's own: t3+ leaves them where they are in the DOM and orders them
 // with CSS `order` (T3's list is a flex column), so T3's click, hover card,
 // context menu, drag, active state and status keep working. The Assistant's
-// row is t3+'s (it is the project, not a thread), and so is a routine T3 keeps
-// in a shelf or does not render: a look-alike drawn from the bot feed that
-// opens the thread. The old router bot thread (group.botThreadId), if T3 still
+// row is t3+'s (it is the project, not a thread), and so is every routine out
+// of Working: a row or tile drawn from T3's hidden row (its live status) and
+// the bot feed, that opens the thread and passes a right-click to T3's row.
+// Drawn rows have fixed sizes, so T3 re-rendering a routine's row on a thread
+// switch can no longer move the section. The old router bot thread (group.botThreadId), if T3 still
 // lists it, is hidden. Nothing is written to T3.
 
 /** Row statuses that want the owner (parseRowStatus values): unread done, a request, a failure. */
@@ -83,6 +88,9 @@ export function rowShelf(thread) {
  *   routeKey?: string | null,
  *   assistantOpen?: boolean,                       the Assistant's draft is the open page
  *   view?: { assistant: boolean, routines: boolean },    open (true) or closed
+ *   groupRules?: string[],                         names that group routines across projects (routineGroups.js)
+ *   hold?: { popped: Set<string>, order: string[] } | null,   the routine layout last drawn, kept while
+ *                                                  the pointer is over the sidebar (routineLayout below)
  *   now?: Date,
  * }} input
  * @returns {null | {
@@ -94,14 +102,31 @@ export function rowShelf(thread) {
  *     standIn: drawn by t3+ from the feed
  *   workingItems: Array<{ key, thread, status, children, current, standIn, title }>,   its running threads in Working;
  *     standIn: drawn by t3+ when T3's Working shelf is closed
- *   routines: Array<{ key, thread, current, state, nextRunAt, standIn, label, status, line, updatedAt, folded, popped }>,
- *     other bots and routines by attention; standIn: drawn by t3+ (thread null or a shelf row);
+ *   routines: Array<{ key, thread, current, state, nextRunAt, standIn, label, status, line, badge, updatedAt,
+ *     projectId, projectTitle, folded, popped }>,
+ *     other bots and routines by attention, all drawn by t3+ (thread: T3's hidden row, or null);
  *     popped: it finished or wants the owner, so it sits above the inbox, out of the section
+ *   poppedRoutines: Array<routine>,                              the popped ones, in drawing order
+ *   routineGroups: Array<{ id, label, routines }>,                the section, in groups
+ *   routineLayout: { popped: Set<string>, order: string[] },     what was drawn (the next check's `hold`)
  *   elsewhere: Array<thread>,           the Assistant's threads in Snoozed, Settled, or a skipped worker
  *   view, hidden: Set<Element>,                                   <li>s a closed section hides
  * }}
  */
-export function planAssistantGroup({ scan, group, bots = [], feed = null, knownBots = {}, marker, routeKey = null, assistantOpen = false, view: viewIn = {}, now = new Date() }) {
+export function planAssistantGroup({
+  scan,
+  group,
+  bots = [],
+  feed = null,
+  knownBots = {},
+  marker,
+  routeKey = null,
+  assistantOpen = false,
+  view: viewIn = {},
+  groupRules = [],
+  hold = null,
+  now = new Date(),
+}) {
   const view = normalizeGroupView(viewIn);
   if (!group?.botThreadId || !group.projectId) return null;
   // The old router bot's own row, while T3 still lists it: hidden, never a member.
@@ -125,7 +150,8 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
     return Boolean(projectLabel && project && project === projectLabel);
   };
 
-  const botKeys = new Set(bots.map((b) => b.key));
+  const botsByKey = new Map(bots.map((b) => [b.key, b]));
+  const botKeys = new Set(botsByKey.keys());
   const isAssistants = (thread) => !botKeys.has(thread.key) && !hasSkippedPrefix(thread.title, group.skipTitlePrefixes) && inProject(thread);
   const items = [];
   const workingItems = [];
@@ -147,19 +173,30 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
   };
   const rendered = new Set();
   const hidden = new Set(leftover ? [leftover.li] : []);
-  const routineOf = (key, thread, extra = {}) => {
+  // Every routine out of Working is drawn by t3+ from T3's row (live status)
+  // or, when T3 renders none, the feed; T3's own row is hidden.
+  const routineOf = (key, thread, label, status) => {
     const entry = feedEntry(feed, key);
-    const status = extra.status ?? parseRowStatus(thread.ariaLabel, thread.title);
+    if (thread) hidden.add(thread.li);
     return {
       key,
       thread,
       current: key === routeKey || Boolean(thread?.current),
       state: routineState(status, entry),
       nextRunAt: entry?.nextRunAt ?? null,
-      standIn: false,
-      // T3's unread signal on the run (not the feed's remembered last result): pops it up until read.
-      popped: WANTS_OWNER.has(status),
-      ...extra,
+      standIn: true,
+      label,
+      status,
+      line: botSummaryText(feed, key, { status, thread }, now),
+      badge: routineBadge(feed, key, { status, thread }, now),
+      updatedAt: entry?.updatedAt ?? null,
+      projectId: entry?.projectId || null,
+      // The project's T3 title from the feed; T3's row ends its label with it.
+      projectTitle: entry?.projectTitle || thread?.projectKey || "",
+      // T3's unread signal on the run (not the feed's remembered last result)
+      // pops it up until read. One that was up stays while the pointer is over
+      // the sidebar (hold), so it does not jump away from a click.
+      popped: WANTS_OWNER.has(status) || Boolean(hold?.popped?.has(key)),
     };
   };
   const itemOf = (thread, status) => ({
@@ -169,11 +206,6 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
     children: feedOf(threadIdFromKey(thread.key))?.children ?? 0,
     current: isCurrent(thread),
     standIn: false,
-  });
-  const standIn = (key, thread, label, status) => ({
-    ...routineOf(key, thread, { standIn: true, label, status }),
-    line: botSummaryText(feed, key, { status, thread }, now),
-    updatedAt: feedEntry(feed, key)?.updatedAt ?? null,
   });
   for (const thread of scan.threads) {
     rendered.add(threadIdFromKey(thread.key));
@@ -185,14 +217,12 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
     }
     const shelf = rowShelf(thread);
     if ((!shelf || shelf === "working") && isAssistants(thread)) openThreadIds.add(threadIdFromKey(thread.key));
-    // A routine in one of T3's shelves is drawn under Routines; its shelf copy is
+    // A routine is drawn under Routines wherever T3 keeps it; T3's copy is
     // hidden. A running one stays in T3's Working shelf as T3's own row.
-    if (shelf && botKeys.has(thread.key)) {
+    if (botKeys.has(thread.key)) {
       const status = parseRowStatus(thread.ariaLabel, thread.title);
       if (shelf === "working" && RUNNING.has(status)) continue;
-      const bot = bots.find((b) => b.key === thread.key);
-      routines.push(standIn(thread.key, thread, bot?.titleLabel || thread.title, status));
-      hidden.add(thread.li);
+      routines.push(routineOf(thread.key, thread, botsByKey.get(thread.key)?.titleLabel || thread.title, status));
       continue;
     }
     // Running Assistant threads stay in T3's Working shelf. They are marked as
@@ -208,9 +238,7 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
       if (!botKeys.has(thread.key) && inProject(thread)) elsewhere.push(thread);
       continue;
     }
-    if (botKeys.has(thread.key)) {
-      routines.push(routineOf(thread.key, thread));
-    } else if (isAssistants(thread)) {
+    if (isAssistants(thread)) {
       const status = parseRowStatus(thread.ariaLabel, thread.title);
       (RUNNING.has(status) ? workingItems : items).push(itemOf(thread, status));
       count(status, requestKind(thread));
@@ -226,7 +254,7 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
       if (rendered.has(id) || id === group.botThreadId || entry.status === "working") continue;
       const key = `${environmentId}:${id}`;
       const label = entry.routine ? entry.title : botTitleLabel(knownBots[key]?.title ?? "", marker);
-      if (label) routines.push(standIn(key, null, label, FEED_ROW_STATUS[entry.status] ?? "idle"));
+      if (label) routines.push(routineOf(key, null, label, FEED_ROW_STATUS[entry.status] ?? "idle"));
     }
   }
   // Threads T3 is not showing (a closed Working shelf): the feed's word on them.
@@ -273,8 +301,14 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
   // Folded Routines keep the open one and those that want the owner the same way; popped ones are out of the section.
   for (const routine of routines) {
     routine.folded = !routine.popped && !view.routines && !routine.current && !ROUTINE_WANTS_OWNER.has(routine.state);
-    if (routine.folded && !routine.standIn) hidden.add(routine.thread.li);
   }
+  // While held, rows keep the places last drawn; new ones follow.
+  const poppedEntries = holdOrder(
+    routines.filter((r) => r.popped).map((routine) => ({ id: `solo:${routine.key}`, routine })),
+    hold?.order,
+  );
+  const routineGroups = holdOrder(groupRoutines(routines.filter((r) => !r.popped), groupRules), hold?.order);
+  const poppedRoutines = poppedEntries.map((entry) => entry.routine);
   return {
     header,
     working,
@@ -282,6 +316,9 @@ export function planAssistantGroup({ scan, group, bots = [], feed = null, knownB
     items,
     workingItems,
     routines,
+    poppedRoutines,
+    routineGroups,
+    routineLayout: { popped: new Set(poppedRoutines.map((r) => r.key)), order: orderKeys([...poppedEntries, ...routineGroups]) },
     elsewhere,
     openThreads: openThreadIds.size,
     view,
@@ -379,7 +416,8 @@ export function syncAssistantGroup({
   onToggleRoutines,
   onOpen,
   onOpenAssistant = () => {},
-  routineVisible = (routine) => !routine.thread?.li || !routine.thread.li.hasAttribute("hidden") || routine.folded,
+  // T3's rows of routines are always hidden (t3+ draws them): visible unless a profile says otherwise.
+  routineVisible = () => true,
 }) {
   const root = list ?? doc;
   const lifted = new Set();
@@ -454,32 +492,27 @@ export function syncAssistantGroup({
       const label = text("bot", plan.header.label);
       if (markVia(item.thread.row, label, item.thread.titleEl)) via.add(item.thread.row);
     });
-    const popped = plan.routines.filter((routine) => routine.popped);
-    const section = plan.routines.filter((routine) => !routine.popped);
     const drawRoutine = (routine, order) => {
-      if (routine.standIn) {
-        const li = routineStandIn(doc, h, list, routine, botPrefs, text, onOpen);
-        setOrder(li, order);
-        syncAttr(li, ROUTINE_ATTR, routine.state);
-        syncAttr(li, "hidden", routineVisible(routine) && !routine.folded ? null : "");
-        owned.add(li);
-        return;
-      }
-      lift(routine.thread.li, "routine", order);
-      syncAttr(routine.thread.li, ROUTINE_ATTR, routine.state);
+      const li = routineStandIn(doc, h, list, routine, botPrefs, text, onOpen);
+      setOrder(li, order);
+      syncAttr(li, ROUTINE_ATTR, routine.state);
+      syncAttr(li, "hidden", routineVisible(routine) && !routine.folded ? null : "");
+      owned.add(li);
     };
     // Routines that finished or want the owner pop up above the inbox, under the Assistant's threads.
     const poppedAt = ORDER.assistant + 1 + plan.items.length;
-    popped.forEach((routine, index) => drawRoutine(routine, poppedAt + index));
-    // The rest sit in their section after the inbox and T3's Working shelf, above Snoozed and Settled.
-    let shown = 0;
-    section.forEach((routine, index) => {
-      // A profile can hide a routine; folding hides it too, but it still counts.
-      if (routineVisible(routine)) shown += 1;
-      drawRoutine(routine, ORDER.routines + 1 + index);
-    });
+    plan.poppedRoutines.forEach((routine, index) => drawRoutine(routine, poppedAt + index));
+    // The rest sit in their section after the inbox and T3's Working shelf,
+    // above Snoozed and Settled: one shelf of tiles, groups side by side.
+    // A profile can hide a routine; folding hides it too, but it still counts.
+    const shown = plan.routineGroups.reduce((n, entry) => n + entry.routines.filter(routineVisible).length, 0);
+    if (plan.routineGroups.length) {
+      const shelf = routineShelf(doc, h, list, plan.routineGroups, botPrefs, text, onOpen, routineVisible);
+      setOrder(shelf, ORDER.routines + 1);
+      owned.add(shelf);
+    }
     if (shown) owned.add(routinesHeader(doc, h, list, shown, ORDER.routines, plan.view.routines, onToggleRoutines));
-    if (section.length) for (const el of laterShelves(list, lifted, owned)) lift(el, LATER_SHELVES_ROLE, ORDER.laterShelves);
+    if (plan.routineGroups.length) for (const el of laterShelves(list, lifted, owned)) lift(el, LATER_SHELVES_ROLE, ORDER.laterShelves);
     if (plan.elsewhere.length) {
       const label = text("bot", plan.header.label);
       for (const thread of plan.elsewhere) if (markVia(thread.row, label, thread.titleEl)) via.add(thread.row);
@@ -569,8 +602,121 @@ export function shortAge(value, now = new Date()) {
   return `${Math.round(minutes / (60 * 24))}d`;
 }
 
+const SHELF_ROLE = "routine-shelf";
+const TILE_ATTR = "data-t3plus-routine-key";
+
 /**
- * A routine's row when T3 keeps it in a shelf or renders none: face, name,
+ * The Routines section's tiles, like pinned chats: one <li> holding each
+ * group under its name (its T3 project, or the owner's group name), its
+ * routines as tiles side by side, centered: three to a row, and a group of
+ * two or one spread across the row. Tiles are kept by routine and updated in
+ * place every check; the groups are rebuilt only when what they hold changes
+ * (a fold, a routine coming or going, a new order), so a quiet check writes
+ * nothing.
+ */
+function routineShelf(doc, h, list, entries, botPrefs, text, onOpen, routineVisible) {
+  let li = [...list.children].find((el) => el.getAttribute(T3PLUS.groupAttr) === SHELF_ROLE && el.hasAttribute(T3PLUS.ownedAttr));
+  if (!li) {
+    li = h("li", { class: "list-none t3plus-routine-shelf", [T3PLUS.ownedAttr]: "", [T3PLUS.groupAttr]: SHELF_ROLE });
+    li.__t3plusTiles = new Map();
+    list.prepend(li);
+  }
+  const tiles = li.__t3plusTiles;
+  const kept = new Set();
+  const groups = [];
+  for (const entry of entries) {
+    // The group's name is on its label, so it comes off the routine names.
+    const shown = [];
+    for (const routine of entry.routines) {
+      let tile = tiles.get(routine.key);
+      if (!tile) tiles.set(routine.key, (tile = routineTile(h, routine.key)));
+      kept.add(routine.key);
+      updateRoutineTile(doc, tile, routine, entry.label, botPrefs, text, onOpen);
+      if (routineVisible(routine) && !routine.folded) shown.push(tile);
+    }
+    if (shown.length) groups.push({ id: entry.id, label: entry.label ? text("project", entry.label) : "", tiles: shown });
+  }
+  for (const key of [...tiles.keys()]) if (!kept.has(key)) tiles.delete(key);
+  // As many columns as the group has tiles, up to three: two spread out and centered, one centered.
+  // Inline values through the CSSOM, never a style attribute (T3's CSP).
+  const grid = (groupTiles) => {
+    const el = h("div", { class: "t3plus-routine-grid" }, groupTiles);
+    el.style.setProperty("--t3plus-cols", String(Math.min(groupTiles.length, 3)));
+    return el;
+  };
+  const layout = groups.map((group) => `${group.id}=${group.label}:${group.tiles.map((tile) => tile.getAttribute(TILE_ATTR)).join(",")}`).join("|");
+  if (li.getAttribute("data-t3plus-layout") !== layout) {
+    li.setAttribute("data-t3plus-layout", layout);
+    li.replaceChildren(
+      ...groups.map((group) =>
+        h("div", { class: "t3plus-routine-group", role: "group", "aria-label": group.label ? `${group.label} routines` : "Routine" }, [
+          group.label ? h("div", { class: "t3plus-routine-group-label", "aria-hidden": "true", text: group.label }) : null,
+          grid(group.tiles),
+        ]),
+      ),
+    );
+  }
+  syncAttr(li, "hidden", groups.length ? null : "");
+  return li;
+}
+
+function routineTile(h, key) {
+  // The tile is the whole slot (what a click hits); the pin inside it is one
+  // fixed square, the face and name, that shows hover and the open routine.
+  return h("div", { role: "button", tabindex: "0", class: "t3plus-routine-tile", [TILE_ATTR]: key }, [
+    h("span", { class: "t3plus-routine-pin" }, [
+      h("span", { class: "t3plus-routine-face" }, [h("span", { class: "t3plus-bot-avatar", "aria-hidden": "true" }), h("span", { class: "t3plus-routine-badge", "aria-hidden": "true" })]),
+      h("span", { class: "t3plus-routine-tile-name" }),
+    ]),
+  ]);
+}
+
+const BADGE_ICON = { attention: "attention", question: "question", failed: "failed" };
+
+function updateRoutineTile(doc, tile, routine, groupLabel, botPrefs, text, onOpen) {
+  const label = text("bot", routine.label);
+  const pin = tile.firstElementChild;
+  const [avatar, badge] = pin.firstElementChild.children;
+  applyAvatarVars(avatar, resolveBotPresentation({ key: routine.key, titleLabel: label, status: routine.status }, botPrefs[routine.key], botMood(routine.status)));
+  syncAttr(avatar, "data-status", routine.status);
+  setText(pin.lastElementChild, shortRoutineName(label, text("project", groupLabel)));
+  const { kind, text: badgeText } = routine.badge ?? { kind: "none", text: "" };
+  const signature = `${kind}|${badgeText}`;
+  if (badge.getAttribute("data-signature") !== signature) {
+    badge.setAttribute("data-signature", signature);
+    badge.setAttribute("data-kind", kind);
+    badge.replaceChildren(...(BADGE_ICON[kind] ? [svg(doc, BADGE_ICON[kind])] : badgeText ? [badgeText] : []));
+  }
+  syncAttr(tile, ROUTINE_ATTR, routine.state);
+  const age = shortAge(routine.updatedAt);
+  syncAttr(tile, "aria-label", [label, routine.line].filter(Boolean).join(", "));
+  syncAttr(tile, "title", [label, routine.line, age && age !== "now" ? `last run ${age} ago` : ""].filter(Boolean).join(" · "));
+  syncAttr(tile, "aria-current", routine.current ? "page" : null);
+  openOnActivate(tile, routine.key, onOpen);
+  forwardContextMenu(doc, tile, routine.thread?.row ?? null);
+}
+
+/**
+ * A right-click on a drawn routine opens T3's own menu for the thread: the
+ * event goes to T3's (hidden) row at the same point. With no T3 row the
+ * browser's menu shows.
+ */
+function forwardContextMenu(doc, el, row) {
+  el.__t3plusRow = row;
+  if (el.__t3plusMenu) return;
+  el.__t3plusMenu = true;
+  el.addEventListener("contextmenu", (event) => {
+    const target = el.__t3plusRow;
+    if (!target?.isConnected) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const View = doc.defaultView?.MouseEvent ?? MouseEvent;
+    target.dispatchEvent(new View("contextmenu", { bubbles: true, cancelable: true, composed: true, clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY, button: 2, buttons: 2 }));
+  });
+}
+
+/**
+ * A routine's row, drawn by t3+ wherever T3 keeps the thread: face, name,
  * status or last activity, and the routine's second line. Opens the thread.
  */
 function routineStandIn(doc, h, list, routine, botPrefs, text, onOpen) {
@@ -606,6 +752,7 @@ function routineStandIn(doc, h, list, routine, botPrefs, text, onOpen) {
   syncAttr(row, "aria-label", [label, routine.line].filter(Boolean).join(", "));
   syncAttr(row, "aria-current", routine.current ? "page" : null);
   openOnActivate(row, routine.key, onOpen);
+  forwardContextMenu(doc, row, routine.thread?.row ?? null);
   return li;
 }
 
@@ -652,13 +799,17 @@ export function rowProjectNameEl(row, titleEl = null) {
   const slot = `.${T3_SELECTORS.rowStatusSlotClass.replace("/", "\\/")}`;
   const line = [...(body?.children ?? [])].find((el) => el.querySelector(`:scope > ${slot}`));
   if (!line) return null;
+  // With the title on a line of its own, a dir="ltr" span on this line is the
+  // project name (Nightly, 2026-12-12); otherwise a [dir] span here is the title.
+  const titleElsewhere = [...body.children].some((el) => el !== line && el.querySelector("[dir]"));
   const spans = [...line.querySelectorAll("span")].filter(
     (el) =>
       el.childElementCount === 0 &&
       !el.closest(slot) &&
-      !el.hasAttribute("dir") &&
-      // A [dir] title wrapping it, inside the row (T3 Nightly sets dir on <html>).
-      !line.contains(el.closest("[dir]")) &&
+      (titleElsewhere ||
+        (!el.hasAttribute("dir") &&
+          // A [dir] title wrapping it, inside the row (T3 Nightly sets dir on <html>).
+          !line.contains(el.closest("[dir]")))) &&
       !el.hasAttribute("aria-hidden") &&
       !el.classList.contains("sr-only") &&
       el !== titleEl &&
@@ -732,16 +883,29 @@ function mountSummary(doc, h, line, plan, onToggle) {
   return summary;
 }
 
-function openOnActivate(row, key, onOpen) {
+function openOnActivate(row, key, onOpen, { eager = false } = {}) {
   if (row.__t3plusOpen) {
     row.__t3plusOpen = () => onOpen?.(key);
     return;
   }
   row.__t3plusOpen = () => onOpen?.(key);
-  row.addEventListener("click", () => row.__t3plusOpen());
+  let skipNextClick = false;
+  if (eager) row.addEventListener("pointerdown", (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    skipNextClick = true;
+    row.__t3plusOpen();
+  });
+  row.addEventListener("click", () => {
+    if (skipNextClick) {
+      skipNextClick = false;
+      return;
+    }
+    row.__t3plusOpen();
+  });
   row.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
+    skipNextClick = true;
     row.__t3plusOpen();
   });
 }
@@ -782,6 +946,6 @@ function headerStandIn(doc, h, list, plan, botPrefs, text, onOpenAssistant) {
   }
   syncAttr(row, "aria-label", [label, STATUS_LABEL[visualStatus]].filter(Boolean).join(", "));
   syncAttr(row, "aria-current", header.current ? "page" : null);
-  openOnActivate(row, header.key, () => onOpenAssistant());
+  openOnActivate(row, header.key, () => onOpenAssistant(), { eager: true });
   return li;
 }

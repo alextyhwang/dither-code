@@ -57,8 +57,10 @@ export function parseHomeFeedText(raw) {
       ? {
           checkedAt: iso(limits.codex.checkedAt),
           accounts: limits.codex.accounts.slice(0, 32).map((a, i) => ({
+            id: text(a?.id, 60),
             label: text(a?.label, 32) || `Account ${i + 1}`,
             plan: text(a?.plan, 40),
+            checkedAt: iso(a?.checkedAt) || iso(limits.codex.checkedAt),
             windows: (Array.isArray(a?.windows) ? a.windows : []).map(cleanWindow).filter(Boolean),
           })),
         }
@@ -173,7 +175,9 @@ const claudeWeight = (plan) => (/max/i.test(plan) ? 5 : 1);
 
 /** Pro is 10x Plus, the scale T3 and the Limits page use. */
 const planWeight = (plan) => (/pro/i.test(plan) ? 10 : 1);
-const isWeekly = (w) => (w.durationMins ?? 0) >= 1440 || w.kind === "weekly";
+/** A week's window. A free account's monthly one is neither a week nor a session: that account is not in the pool. */
+const isMonthly = (w) => (w.durationMins ?? 0) > 14 * 1440 || w.kind === "monthly";
+const isWeekly = (w) => !isMonthly(w) && ((w.durationMins ?? 0) >= 1440 || w.kind === "weekly");
 
 const HOUR = 3600000;
 
@@ -275,7 +279,7 @@ export function groupResets(refills, gapMs = RESET_GROUP_MS) {
   return groups;
 }
 
-const isSession = (w) => !isWeekly(w) && ((w.durationMins ?? 0) > 0 || w.kind === "session");
+const isSession = (w) => !isWeekly(w) && !isMonthly(w) && ((w.durationMins ?? 0) > 0 || w.kind === "session");
 
 /**
  * The 5-hour session limits of a pool's accounts that still have some of
@@ -301,8 +305,12 @@ export function sessionModel(accounts, now) {
       if (weekly) unlimited += 1;
       continue;
     }
-    const resetAt = session.resetsAt ? Date.parse(session.resetsAt) : null;
-    const active = resetAt !== null && resetAt > now;
+    const parsedResetAt = session.resetsAt ? Date.parse(session.resetsAt) : null;
+    const resetAt = Number.isFinite(parsedResetAt) ? parsedResetAt : null;
+    // Some provider plans report a used session before they publish its reset
+    // timestamp. A non-zero window is still active in that case. Treating it
+    // as fresh made a used-up Claude session look available until the next poll.
+    const active = resetAt !== null ? resetAt > now : session.usedPercent > 0;
     const used = active ? session.usedPercent : 0;
     let outAt = null;
     if (active && used >= 100) outAt = now;
@@ -313,14 +321,23 @@ export function sessionModel(accounts, now) {
         if (at < resetAt) outAt = Math.round(at);
       }
     }
-    rows.push({ label: a.label, left: 100 - used, resetAt: active ? resetAt : null, outAt, out: used >= 100 });
+    rows.push({
+      label: a.label,
+      plan: a.plan || "",
+      left: 100 - used,
+      used,
+      resetAt: active ? resetAt : null,
+      outAt,
+      out: active && used >= 100,
+      checkedAt: a.checkedAt || null,
+    });
   }
   if (!rows.length) return null;
   const out = rows.filter((r) => r.out);
   const running = rows.filter((r) => !r.out);
   // The account to watch: the one that will hit its limit first, else the most used.
   const next = [...running].sort((a, b) => (a.outAt ?? Infinity) - (b.outAt ?? Infinity) || a.left - b.left)[0] ?? null;
-  const back = out.length ? [...out].sort((a, b) => a.resetAt - b.resetAt)[0] : null;
+  const back = out.length ? [...out].sort((a, b) => (a.resetAt ?? Infinity) - (b.resetAt ?? Infinity))[0] : null;
   let blocked = null;
   if (!unlimited && rows.every((r) => r.outAt !== null && r.resetAt !== null)) {
     const from = Math.max(...rows.map((r) => r.outAt));
@@ -342,11 +359,11 @@ export function poolModel(feed, kind, now = Date.now(), { back = 3, ahead = 3 } 
   let recorded;
   if (kind === "codex") {
     if (!feed.codex?.accounts.length) return null;
-    accounts = feed.codex.accounts;
+    accounts = feed.codex.accounts.map((a) => ({ ...a, checkedAt: a.checkedAt || feed.codex.checkedAt || null }));
     weightOf = (a) => planWeight(a.plan) * 100;
     recorded = feed.codexSeries;
   } else {
-    accounts = feed.claude.map((c) => ({ id: c.id, label: c.label, plan: c.plan, windows: c.windows }));
+    accounts = feed.claude.map((c) => ({ id: c.id, label: c.label, plan: c.plan, checkedAt: c.checkedAt, windows: c.windows }));
     if (!accounts.some((a) => a.windows.some(isWeekly))) return null;
     accounts = accounts.filter((a) => a.windows.some(isWeekly));
     // T3 reports both Max tiers as "Claude Max".

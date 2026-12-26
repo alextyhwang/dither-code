@@ -27,8 +27,9 @@ import { BOT_FEED_POLL_MS, BOT_LIMITS, DEFAULT_BOT_MARKER, DOM_CHECK_THROTTLE_MS
 import { createHomeView } from "./homeWidgets.js";
 import { syncGlassMaterial, clearGlassMaterial } from "./glassMaterial.js";
 import { threadIdFromKey, threadKeyFromPath, threadPath } from "./threadKey.js";
-import { DRAFT_DETAILS_ATTRIBUTES, createDraftDetails } from "./draftDetails.js";
+import { DRAFT_DETAILS_ATTRIBUTES, createDraftDetails, detailsContentHost } from "./draftDetails.js";
 import { createUsageDither } from "./usageDither.js";
+import { createUsagePage } from "./usagePage.js";
 import { createDemoMode } from "./demoMode.js";
 import { providerKind } from "./homeData.js";
 import { createDomWatcher } from "./domWatcher.js";
@@ -43,7 +44,8 @@ import {
   threadToRestore,
 } from "./profiles.js";
 import { emptyConfig, parseT3PlusConfigText } from "./remoteConfig.js";
-import { applyProjectAssignments, createFolderProfileMenu, folderLabel, projectProfileChoices } from "./projectProfiles.js";
+import { applyProjectAssignments, createProjectProfileMenu, folderLabel, projectProfileChoices } from "./projectProfiles.js";
+import { groupRoutines, normalizeGroupRules } from "./routineGroups.js";
 import { defaultSettings } from "./settings.js";
 import {
   applyProfileVisibility,
@@ -53,6 +55,7 @@ import {
   findProfileBarSlot,
   findSidebarInner,
   isProfileMember,
+  renderedSidebarSequence,
   scanSidebar,
 } from "./sidebar.js";
 
@@ -111,7 +114,12 @@ export function createT3Plus(deps) {
     groupView: { assistant: true, routines: true },
     /** The Assistant group as last drawn (null when off). */
     group: null,
+    /** The routine layout last drawn (plan.routineLayout), held while the pointer is over the sidebar. */
+    routineLayout: null,
   };
+  // While the pointer is over the sidebar, routines keep their places: one that
+  // was read or re-sorted moves once the pointer leaves, never under a click.
+  let sidebarHeld = false;
   let objectUrl = null;
   let objectUrlFor = null;
   let warnedOrphans = false;
@@ -119,6 +127,8 @@ export function createT3Plus(deps) {
   let heroShown = false;
   let lastScan = null;
   let lastRecordedThread = null;
+  let pendingSettle = null;
+  let settleTimer = null;
   const unsubscribers = [];
   /** For storage writes and reloads nothing waits on: the failure is logged and the page keeps its current state. */
   const warnStorage = (error) => win.console?.warn?.("t3+: could not read or write extension storage", error);
@@ -168,7 +178,17 @@ export function createT3Plus(deps) {
       bots: botsForPanel(),
       botMarker: state.botMarker,
       projects: projectsForPanel(),
+      routineGroups: routineGroupsForPanel(),
     });
+  }
+
+  /** How the routines are grouped now, for Settings: [{ label, names }]. */
+  function routineGroupsForPanel() {
+    const routines = state.group?.routines ?? [];
+    return groupRoutines(routines, state.settings.routines.groupRules).map((group) => ({
+      label: groupText("project", group.label || group.routines[0].label),
+      names: group.routines.map((routine) => groupText("bot", routine.label)),
+    }));
   }
 
   /** Every project t3+ knows (seen in the sidebar or assigned), with its profiles. */
@@ -196,18 +216,23 @@ export function createT3Plus(deps) {
     render();
   }
 
-  function rememberProjects(folders) {
+  /**
+   * Projects in the sidebar, for Settings > Project profiles: project folders,
+   * and in T3's flat sidebar (no folders) the project named on each thread
+   * row. Runs on every sidebar check, so it allocates and writes only when a
+   * project is new or renamed.
+   */
+  function rememberProjects(scan) {
     if (!projectProfileStore) return;
-    let changed = false;
-    const next = { ...state.knownProjects };
-    for (const [key, { row }] of folders) {
-      const label = folderLabel(row, key);
-      if (next[key]?.label !== label) {
-        next[key] = { label, seenAt: Date.now() };
-        changed = true;
-      }
-    }
-    if (!changed) return;
+    let next = null;
+    const see = (key, label) => {
+      if ((next ?? state.knownProjects)[key]?.label === label) return;
+      next ??= { ...state.knownProjects };
+      next[key] = { label, seenAt: Date.now() };
+    };
+    for (const [key, { row }] of scan.folders) see(key, folderLabel(row, key));
+    for (const thread of scan.threads) if (thread.folderKey === null && thread.projectKey) see(thread.projectKey, thread.projectKey);
+    if (!next) return;
     state.knownProjects = Object.fromEntries(Object.entries(next).sort((a, b) => b[1].seenAt - a[1].seenAt).slice(0, 200));
     projectProfileStore.saveKnown(state.knownProjects).catch(warnStorage);
   }
@@ -268,6 +293,60 @@ export function createT3Plus(deps) {
     open();
   }
 
+  function clearPendingSettle() {
+    pendingSettle = null;
+    if (settleTimer !== null) win.clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+
+  function openPendingSettleTarget() {
+    const pending = pendingSettle;
+    if (!pending) return;
+    const current = threadKeyFromPath(win.location.pathname);
+    const profile = activeProfile();
+    if ((profile?.id ?? ALL_PROFILE_ID) !== pending.profileId || current === pending.targetKey) {
+      clearPendingSettle();
+      return;
+    }
+    // T3 may update history in a later task. Give its own handler a couple of
+    // turns before taking over, while still recovering if the settled row was
+    // the last native selection and T3 leaves the old route in place.
+    if ((current === pending.fromKey || !current) && pending.attempts < 3) {
+      pending.attempts += 1;
+      settleTimer = win.setTimeout(openPendingSettleTarget, 30);
+      return;
+    }
+    clearPendingSettle();
+    openFromStandIn(() => {
+      if (pending.targetKind === "home") assistantHome.open();
+      else openThread(pending.targetKey, { navigate: true });
+    });
+  }
+
+  function onSettleClick(event) {
+    const target = event.target;
+    const action = target?.closest?.("button, [role=button], [role=menuitem]");
+    if (!action || action.hasAttribute(T3PLUS.ownedAttr) || action.hasAttribute(T3_SELECTORS.sidebarRowAttr)) return;
+    const label = `${action.getAttribute("aria-label") ?? ""} ${action.textContent ?? ""}`;
+    if (!/\bsettle(?:\s+thread)?\b/i.test(label)) return;
+    const li = action.closest(T3_SELECTORS.threadItem);
+    const fromKey = li?.getAttribute("data-thread-item") || threadKeyFromPath(win.location.pathname);
+    if (!fromKey) return;
+    const sequence = renderedSidebarSequence(findSidebarInner(doc));
+    const index = sequence.findIndex((entry) => entry.key === fromKey);
+    const targetEntry = index >= 0 ? sequence[index + 1] : null;
+    if (!targetEntry || targetEntry.key === fromKey) return;
+    clearPendingSettle();
+    pendingSettle = {
+      fromKey,
+      targetKey: targetEntry.key,
+      targetKind: targetEntry.kind,
+      profileId: activeProfile()?.id ?? ALL_PROFILE_ID,
+      attempts: 0,
+    };
+    settleTimer = win.setTimeout(openPendingSettleTarget, 0);
+  }
+
   function rememberBots(bots) {
     let changed = false;
     const next = { ...state.knownBots };
@@ -294,7 +373,7 @@ export function createT3Plus(deps) {
     botStore.saveKnown(state.knownBots).catch(warnStorage);
   }
 
-  function syncSidebar() {
+  function syncSidebar(profile) {
     const inner = findSidebarInner(doc);
     if (!inner) {
       lastScan = null;
@@ -304,7 +383,7 @@ export function createT3Plus(deps) {
     }
     const scan = scanSidebar(inner);
     lastScan = scan;
-    rememberProjects(scan.folders);
+    rememberProjects(scan);
     const { sidebar } = state.settings;
 
     const { bots, marker } = sidebar.bots
@@ -316,11 +395,26 @@ export function createT3Plus(deps) {
     const routeKey = threadKeyFromPath(win.location.pathname);
     const plan =
       sidebar.bots && assistantGroup
-        ? planAssistantGroup({ scan, group: assistantGroup, bots, feed: state.botFeed, knownBots: state.knownBots, marker, routeKey, assistantOpen: assistantHome.isOpen(), view: state.groupView })
+        ? planAssistantGroup({
+            scan,
+            group: assistantGroup,
+            bots,
+            feed: state.botFeed,
+            knownBots: state.knownBots,
+            marker,
+            routeKey,
+            assistantOpen: assistantHome.isOpen(),
+            view: state.groupView,
+            groupRules: state.settings.routines.groupRules,
+            hold: sidebarHeld ? state.routineLayout : null,
+          })
         : null;
     state.group = plan;
+    state.routineLayout = plan?.routineLayout ?? null;
     if (sidebar.bots) {
       // The Assistant's second line is its threads' summary (syncAssistantGroup, below), not a status line.
+      // T3's rows of routines the group draws itself stay decorated while hidden,
+      // so one that starts running shows in Working already dressed.
       decorateBotRows(doc, scan, shown, state.botPrefs, (key) => botSummaryText(state.botFeed, key, bots.find((bot) => bot.key === key)), {
         ownedSecondLine: new Set(plan ? [plan.header.key] : []),
       });
@@ -332,7 +426,6 @@ export function createT3Plus(deps) {
     const activeBot = shown.find((bot) => bot.key === routeKey) ?? null;
     decorateBotBreadcrumb(doc, activeBot ? { ...activeBot, prefs: state.botPrefs[activeBot.key] } : null);
     syncHoverCards();
-    const profile = activeProfile();
     const groupVisible = Boolean(plan) && isProfileMember(profile, plan.header.key, { thread: plan.header.thread, bot: true });
     const visibility = mergeGroupVisibility(
       computeProfileVisibility(scan, profile, {
@@ -431,6 +524,20 @@ export function createT3Plus(deps) {
   // its subtree, never the app root, so streaming chat text costs nothing here.
   let popupObserver = null;
   let portalObserver = null;
+  /**
+   * Tracks whether the pointer is over the sidebar (sidebarHeld). Leaving it
+   * runs a check, which moves routines to their places then.
+   */
+  function onSidebarPointer(event) {
+    // pointerout only matters when the pointer leaves the page (no element entered).
+    if (event.type === "pointerout" && event.relatedTarget) return;
+    const into = event.type === "pointerover" ? event.target : null;
+    const held = Boolean(into?.closest?.(T3_SELECTORS.sidebarInner));
+    if (held === sidebarHeld) return;
+    sidebarHeld = held;
+    if (!held) watcher.schedule();
+  }
+
   function watchPopups() {
     const body = doc.body;
     if (!body) return;
@@ -522,6 +629,20 @@ export function createT3Plus(deps) {
     home.update({ feed: state.homeFeed, profile: activeProfile() });
   }
 
+  // T3's Usage page (usagePage.js): the pool graphs inside the Limits tab's sections, and the dither theme.
+  const isUsagePage = () => win.location.pathname === "/usage";
+  let usagePageWasShown = false;
+  function syncUsagePage() {
+    const onUsagePage = isUsagePage();
+    // Usage controls and charts only exist on this route. Keep one pass when
+    // leaving it so attributes and canvases are removed, then stay out of the
+    // document-wide queries on ordinary thread and draft pages.
+    if (!onUsagePage && !usagePageWasShown && !usagePage.showsPools()) return;
+    usagePage.sync({ enabled: onUsagePage && state.settings.usagePage.limits, feed: state.homeFeed, graphs: Boolean(deps.homeFeed) });
+    usagePageWasShown = onUsagePage;
+    if (usagePage.showsPools()) maybeRefreshHome();
+  }
+
   // Screenshot mode: a read-only cover over T3's visible text (demoMode.js): stand-in thread
   // titles, projects, branches, machines, profiles, bot names and message
   // text. Toggled in Settings -> t3+ or with Alt+Shift+D.
@@ -558,7 +679,12 @@ export function createT3Plus(deps) {
     if (section && onHome && !section.hasAttribute(T3PLUS.usageHiddenAttr)) section.setAttribute(T3PLUS.usageHiddenAttr, "");
     const picker = doc.querySelector(T3_SELECTORS.modelPicker);
     const kind = providerKind(picker?.getAttribute("aria-label") ?? picker?.textContent);
-    const show = Boolean(section && kind && state.settings.home.widgets && !onHome);
+    // Threads with their own details widgets (the Assistant's tasks and calendar) keep T3's usage
+    // rows. Any other thread gets its provider's pool: in place of T3's usage rows, or at the end of
+    // the details when T3 shows no usage section. Without a home feed, T3's rows stay.
+    const ownWidgets = Boolean(deps.tasksFeed) && Boolean(savedAssistantThread(true));
+    const host = section ?? (card ? detailsContentHost(card) : null);
+    const show = Boolean(host && kind && deps.homeFeed && state.settings.home.widgets && !onHome && !ownWidgets);
     for (const old of doc.querySelectorAll(`[${T3PLUS.detailsPoolAttr}]`)) {
       if (old !== section || !show) old.removeAttribute(T3PLUS.detailsPoolAttr);
     }
@@ -566,19 +692,20 @@ export function createT3Plus(deps) {
       if (detailsPool.element.isConnected) detailsPool.element.remove();
       return;
     }
-    if (detailsPool.element.parentElement !== section || section.lastElementChild !== detailsPool.element) section.append(detailsPool.element);
-    if (section.getAttribute(T3PLUS.detailsPoolAttr) !== kind) section.setAttribute(T3PLUS.detailsPoolAttr, kind);
+    if (detailsPool.element.parentElement !== host || host.lastElementChild !== detailsPool.element) host.append(detailsPool.element);
+    detailsPool.element.toggleAttribute("data-standalone", host !== section);
+    if (section && section.getAttribute(T3PLUS.detailsPoolAttr) !== kind) section.setAttribute(T3PLUS.detailsPoolAttr, kind);
     maybeRefreshHome();
     detailsPool.update({ feed: state.homeFeed, kind });
   }
 
   // The home feed is read only while its widgets are on screen (the new-thread
-  // page, or the pool card in thread details): on arrival when the copy is
+  // page, the Limits tab, or the pool card in thread details): on arrival when the copy is
   // older than one poll, every poll while they stay, and when the tab comes back.
   let homeLoading = false;
   let lastHomeFetch = -Infinity;
   const nowMs = () => win.performance?.now?.() ?? Date.now();
-  const homeFeedWanted = () => Boolean(deps.homeFeed) && state.settings.home.widgets && Boolean(findHero() || detailsPool.element.isConnected);
+  const homeFeedWanted = () => Boolean(deps.homeFeed) && ((state.settings.home.widgets && Boolean(findHero() || detailsPool.element.isConnected)) || usagePage.showsPools());
   function maybeRefreshHome() {
     if (!homeLoading && (!state.homeFeed || nowMs() - lastHomeFetch > HOME_FEED_POLL_MS) && homeFeedWanted()) refreshHomeFeed();
   }
@@ -690,6 +817,7 @@ export function createT3Plus(deps) {
       api.stop();
       return;
     }
+    const profile = activeProfile();
     heroShown = Boolean(findHero());
     syncSettingsSection();
     const result = syncComposerSurfaces(doc, state.settings.glass.enabled);
@@ -699,7 +827,7 @@ export function createT3Plus(deps) {
       warnedOrphans = true;
       win.console?.warn?.("t3+: found a composer editor without T3's surface/body hooks. Update src/config.js selectors.");
     }
-    syncSidebar();
+    syncSidebar(profile);
     if (state.group) assistantHome.sync();
     else assistantHome.stop();
     syncCompactHeader();
@@ -707,7 +835,14 @@ export function createT3Plus(deps) {
     syncThreadDetails();
     floatingPreview.sync();
     draftDetails.sync();
-    usageDither.sync();
+    syncUsagePage();
+    if (isUsagePage() && state.settings.usagePage.charts) {
+      usageDither.sync();
+      usageDitherWasShown = true;
+    } else if (usageDitherWasShown) {
+      usageDither.clear();
+      usageDitherWasShown = false;
+    }
     syncDemo();
     // Last: the glow is measured from the composer, which the steps above can
     // move (the home widgets lay the new-thread hero out top-down, and the
@@ -787,7 +922,11 @@ export function createT3Plus(deps) {
     previewGlassStrength: (strength) => preview(glass({ strength })),
     setGlassStrength: (strength) => persist(glass({ strength })),
     setSidebarFeature: (name, on) => persist((s) => ({ ...s, sidebar: { ...s.sidebar, [name]: on } })),
+    /** Names that make a routine group of their own across projects (routineGroups.js). */
+    setRoutineGroupRules: (groupRules) => persist((s) => ({ ...s, routines: { ...s.routines, groupRules: normalizeGroupRules(groupRules) } })),
     setHomeWidgets: (on) => persist((s) => ({ ...s, home: { ...s.home, widgets: on } })),
+    /** @param {"limits" | "charts"} part */
+    setUsagePage: (part, on) => persist((s) => ({ ...s, usagePage: { ...s.usagePage, [part]: on } })),
     setDemo: (on) => persist((s) => ({ ...s, demo: { ...s.demo, enabled: on } })),
     async chooseImage(file) {
       state.message = "Preparing image…";
@@ -920,6 +1059,7 @@ export function createT3Plus(deps) {
   }
   const panel = createAppearancePanel(doc, actions, { assetUrl });
   const home = createHomeView(doc);
+  const usagePage = createUsagePage(doc);
   const detailsPool = createHomeView(doc, { variant: "pool" });
   const draftDetails = createDraftDetails({
     win, doc, now: nowMs, schedule: () => watcher.schedule(),
@@ -944,6 +1084,7 @@ export function createT3Plus(deps) {
     previewDock: (card) => floatingPreview.dockLimit(card),
   });
   const usageDither = createUsageDither(doc);
+  let usageDitherWasShown = false;
   const assistantHome = createAssistantHome({
     win,
     doc,
@@ -978,9 +1119,19 @@ export function createT3Plus(deps) {
   // do not always reach the content script, and T3 may move the composer
   // after the route changes.
   // Usage limits appearing on the new-thread page are hidden before paint.
+  // The pool graphs lead their Limits tab sections from the first frame, so T3's bars do not jump.
   const unmarkedUsage = `${T3_SELECTORS.threadDetailsCard} ${T3_SELECTORS.threadDetailsUsage}:not([${T3PLUS.usageHiddenAttr}])`;
-  const isUrgent = () =>
+  // Opening a shelf (Snoozed, Settled, Working) adds T3's rows at the list's
+  // default order, above the Routines, and shows rows t3+ hides. Placing them
+  // before the paint keeps them from flashing there and jumping down.
+  const addsRows = (records) => Boolean(state.group) && (records ?? []).some((record) =>
+    record.type === "childList" && [...record.addedNodes].some((node) =>
+      node.nodeName === "LI" && !node.hasAttribute(T3PLUS.ownedAttr) && !node.hasAttribute(T3PLUS.groupAttr) &&
+      Boolean(node.querySelector(`[${T3_SELECTORS.sidebarRowAttr}]`))));
+  const isUrgent = (records) =>
+    addsRows(records) ||
     Boolean(findHero()) !== heroShown ||
+    (state.settings.usagePage.limits && isUsagePage() && usagePage.needsPools()) ||
     (doc.documentElement.hasAttribute(T3PLUS.homeAttr) && Boolean(doc.querySelector(unmarkedUsage)));
   const watcher = createDomWatcher({ win, doc, check: checkDom, throttleMs: deps.throttleMs ?? DOM_CHECK_THROTTLE_MS, isNoise, isUrgent,
     attributeFilter: [...DRAFT_DETAILS_ATTRIBUTES, "class", T3_SELECTORS.detailsPanelAttr],
@@ -1020,8 +1171,19 @@ export function createT3Plus(deps) {
       for (const old of doc.querySelectorAll(`[${T3PLUS.settingsNavAttr}]`)) old.closest("li")?.remove();
       doc.addEventListener("click", onSettingsClick, true);
       unsubscribers.push(() => doc.removeEventListener("click", onSettingsClick, true));
+      doc.addEventListener("click", onSettleClick, true);
+      unsubscribers.push(() => {
+        doc.removeEventListener("click", onSettleClick, true);
+        clearPendingSettle();
+      });
       doc.addEventListener("keydown", onDemoKey, true);
       unsubscribers.push(() => doc.removeEventListener("keydown", onDemoKey, true));
+      doc.addEventListener("pointerover", onSidebarPointer, { passive: true });
+      doc.addEventListener("pointerout", onSidebarPointer, { passive: true });
+      unsubscribers.push(() => {
+        doc.removeEventListener("pointerover", onSidebarPointer);
+        doc.removeEventListener("pointerout", onSidebarPointer);
+      });
       const [settings, image, view, botPrefs, knownBots, local, groupView] = await Promise.all([
         settingsStore.load(),
         imageStore.load(),
@@ -1042,13 +1204,19 @@ export function createT3Plus(deps) {
             if (panel.element.isConnected) renderPanel();
           }),
         );
-        const folderMenu = createFolderProfileMenu({
+        const projectMenu = createProjectProfileMenu({
           doc,
           win,
+          // Read from the last sidebar scan, only when a thread row is right-clicked.
+          threadProject: (rowKey) => {
+            const thread = lastScan?.threads.find((t) => t.key === rowKey);
+            const key = thread?.folderKey ?? thread?.projectKey;
+            return key ? { key, label: state.knownProjects[key]?.label ?? key } : null;
+          },
           choices: (key) => projectProfileChoices(state.loaded.config, key),
           onChoose: (key, profileId) => assignProject(key, profileId),
         });
-        unsubscribers.push(() => folderMenu.stop());
+        unsubscribers.push(() => projectMenu.stop());
       }
       // Paint from the cached server copy first; refresh from the network right after.
       setLoaded(await configProvider.load({ refresh: false }));
@@ -1128,6 +1296,7 @@ export function createT3Plus(deps) {
       if (state.loaded.source === "cache") reloadConfig({ refresh: true }).catch(warnStorage);
     },
     stop() {
+      clearPendingSettle();
       watcher.stop();
       floatingPreview.stop();
       for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
@@ -1136,6 +1305,7 @@ export function createT3Plus(deps) {
       bar.element.remove();
       home.element.remove();
       home.destroy();
+      usagePage.stop();
       detailsPool.element.remove();
       detailsPool.destroy();
       draftDetails.stop();

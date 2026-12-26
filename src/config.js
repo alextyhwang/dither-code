@@ -1,3 +1,5 @@
+import { ROUTINE_GROUP_RULES } from "./personal.js";
+
 // DOM hooks and constants that depend on T3 Code's private UI.
 //
 // T3 Nightly changes often. Most T3 selectors t3+ relies on live in this file.
@@ -58,8 +60,14 @@ export const T3_SELECTORS = Object.freeze({
   /** T3's command palette dialog (CommandPalette.tsx). */
   commandPalette: '[data-command-palette="true"]',
   threadDetailsUsage: 'section[aria-label="Usage limits"]',
-  /** The Usage page chart (UsageProviderChart): "Daily processed tokens by provider", "Hourly cost by provider". */
-  usageChart: 'svg[role="img"][aria-label$=" by provider"]',
+  /** The Usage page chart (UsageProviderChart): since 2026-12 an unnamed SVG known by its fixed viewBox (its name
+   *  moved to a hidden table); before that, "Daily processed tokens by provider". */
+  usageChart: 'svg[viewBox="0 0 960 260"][preserveAspectRatio="none"], svg[role="img"][aria-label$=" by provider"]',
+  /** Present only on the Usage page's Limits tab (UsagePage.tsx), whether T3 shows the page full size or as
+   *  a dialog: the refresh button's label for that tab, else the pressed Limits toggle. */
+  usageLimitsTab: 'button[aria-label="Refresh limits"], button[data-slot="toggle"][aria-pressed="true"][title^="Limits"]',
+  /** T3's ScrollArea viewport (ui/scroll-area.tsx). */
+  scrollViewport: '[data-slot="scroll-area-viewport"]',
   /** The composer's model picker; its aria-label names the model ("Claude Opus 5.5, High"). */
   modelPicker: "[data-chat-provider-model-picker]",
   /** The chat's scrolling message list (MessagesTimeline). Mutations inside it are streaming text. */
@@ -200,6 +208,12 @@ export const T3PLUS = Object.freeze({
   heroAttr: "data-t3plus-hero",
   /** On T3's "Usage limits" details section while the new-thread page shows (its widgets show both pools). */
   usageHiddenAttr: "data-t3plus-usage-hidden",
+  /** On T3's Usage page content while its Limits tab shows (usagePage.js). */
+  usagePageAttr: "data-t3plus-usage-page",
+  /** On each provider section of the Limits tab: "claude" or "codex" where t3+ adds the pool's graph, else empty. */
+  limitsSectionAttr: "data-t3plus-limits-section",
+  /** On each limit (Session, Weekly, ...) inside those sections; "hidden" on the ones t3+ leaves out. */
+  limitCardAttr: "data-t3plus-limit-card",
   /** On elements t3+ inserted into T3's DOM (bot avatars). */
   ownedAttr: "data-t3plus-owned",
   /** On an Assistant group <li> (T3's own or a t3+ stand-in): "header" | "item" | "end". */
@@ -302,9 +316,19 @@ export const DEFAULT_SETTINGS = Object.freeze({
     /** Title on top, then project and icons (on since 0.23.4; settings v3 turns it on once). */
     titleFirst: true,
   }),
+  routines: Object.freeze({
+    /** Names that make a routine group of their own across projects (routineGroups.js). */
+    groupRules: ROUTINE_GROUP_RULES,
+  }),
   home: Object.freeze({
     /** Activity, limits and spend under the new-thread composer. */
     widgets: true,
+  }),
+  usagePage: Object.freeze({
+    /** The Limits tab of T3's Usage page: provider panels, pool graphs and dithered bars (usagePage.js). */
+    limits: true,
+    /** Its Cost and Tokens charts: dithered, with a zoom between time ranges (usageDither.js). */
+    charts: true,
   }),
   demo: Object.freeze({
     /** Screenshot mode: stand-in titles, projects and message text (demoMode.js). */

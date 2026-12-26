@@ -5,6 +5,7 @@ import { createDitherCanvas } from "./ditherChart.js";
 import { HEAT_DENSITY, bayerMaskUrl } from "./dither.js";
 import { weatherCard } from "./weather.js";
 import { statusCard } from "./homeStatus.js";
+import { FULL_VIEW, axisTicks, clipSeries, wheelView } from "./poolChart.js";
 import { dailyActivity, formatPercent, formatTokens, formatUsd, heatmap, poolModel, profileProjectSet, tokenDaily, tokenSeries } from "./homeData.js";
 
 // Home widgets under T3's new-thread composer: compact cards in a two-column
@@ -72,7 +73,9 @@ const fmtWhen = (ms, now) => {
 
 /**
  * The home widgets. `variant: "pool"` is a single pool card (Codex or Claude,
- * `model.kind`) for T3's thread details panel; the default is the home grid.
+ * `model.kind`) for T3's thread details panel, `variant: "limits"` the wide
+ * graph of one pool for its section on T3's Limits page (usagePage.js); the
+ * default is the home grid.
  */
 export function createHomeView(doc, { variant = "home" } = {}) {
   const h = createBuilder(doc);
@@ -96,6 +99,8 @@ export function createHomeView(doc, { variant = "home" } = {}) {
   const element =
     variant === "pool"
       ? h("div", { class: "t3plus-details-pool", "data-t3plus-owned": "" })
+      : variant === "limits"
+        ? h("div", { class: "t3plus-limits-graph", "data-t3plus-owned": "" })
       : h("div", { id: T3PLUS.homeId, class: "t3plus-home", "data-t3plus-owned": "" });
   let signature = "";
 
@@ -105,13 +110,15 @@ export function createHomeView(doc, { variant = "home" } = {}) {
   const tip = createTooltip(doc);
   const cellTips = new WeakMap(); // heatmap cell or .t3plus-w-tip-target -> tooltip content
   const plotHovers = new WeakMap(); // chart plot -> (fraction 0..1) => { frac, content, dots: [{ y, color }] }
+  const poolViews = new Map(); // kind -> { start, span } (poolChart.js), kept across the minute repaint
   let marked = null;
   let dithers = []; // the current cards' dither canvases
-  const dither = (series) => {
+  const ditherCanvas = (series) => {
     const d = createDitherCanvas(doc, series);
     dithers.push(d);
-    return d.canvas;
+    return d;
   };
+  const dither = (series) => ditherCanvas(series).canvas;
 
   function clearMarker() {
     marked?.querySelector(":scope > .t3plus-w-hover")?.removeAttribute("data-on");
@@ -154,7 +161,7 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       return;
     }
     const r = plot.getBoundingClientRect();
-    const hit = hover(r.width > 0 ? Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)) : 1);
+    const hit = hover(r.width > 0 ? Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)) : 1, r.width);
     if (!hit) return;
     showMarker(plot, hit);
     tip.show({ x: r.left + hit.frac * r.width, top: r.top, bottom: r.bottom }, hit.content);
@@ -166,77 +173,164 @@ export function createHomeView(doc, { variant = "home" } = {}) {
     tip.hide();
   });
 
-  function poolCard(feed, kind, now) {
+  // Scrolling or a pinch (Mac trackpad) zooms around the pointer, from the
+  // week in to one day; a sideways or Shift+wheel scroll pans; a double click
+  // shows the week again. `draw` paints the chart for the current view, at most
+  // once per frame.
+  function attachPoolZoom(kind, plot, draw) {
+    const win = doc.defaultView;
+    let queued = false;
+    const show = (view, clientX) => {
+      poolViews.set(kind, view);
+      if (queued) return;
+      queued = true;
+      win.requestAnimationFrame(() => {
+        queued = false;
+        if (!plot.isConnected) return;
+        draw();
+        // Keep the crosshair and tooltip on what is now under the pointer.
+        if (marked === plot) onPointerMove({ target: plot, clientX });
+      });
+    };
+    plot.addEventListener("wheel", (event) => {
+      const rect = plot.getBoundingClientRect();
+      if (!(rect.width > 0)) return;
+      const anchor = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const next = wheelView(poolViews.get(kind) ?? FULL_VIEW, event, anchor, rect.width);
+      if (!next) return;
+      event.preventDefault();
+      show(next, event.clientX);
+    }, { passive: false });
+    plot.addEventListener("dblclick", (event) => {
+      event.preventDefault();
+      show(FULL_VIEW, event.clientX);
+    });
+  }
+
+  /**
+   * The card's one status, in its header: when the pool stops, or is back.
+   * Every account at its 5-hour limit counts as stopped. Sessions and weeks of
+   * single accounts are never listed on the card; the
+   * chart's tooltip has them.
+   */
+  function poolStatus(pool) {
+    const when = (ms) => fmtWhen(ms, pool.now);
+    const { session, runsOutAt, nextRefill } = pool;
+    const blocked = session?.blocked;
+    const warn = (text) => h("span", { class: "t3plus-w-warn", text });
+    if (pool.left <= 0) return warn(nextRefill ? `Used up · back ${when(nextRefill.at)}` : "Used up");
+    if (blocked && blocked.from <= pool.now) return warn(`5h limit · back ${when(blocked.to)}`);
+    if (session && !session.unlimited && session.out === session.limited) return warn("5h limit reached");
+    if (blocked && !(runsOutAt && runsOutAt < blocked.from)) return warn(`Hits 5h limit ${when(blocked.from)}`);
+    if (runsOutAt) return warn(`Runs out ${when(runsOutAt)}`);
+    return h("span", { class: "t3plus-w-muted", text: "Lasts the week" });
+  }
+
+  /** Tooltip rows: each account's 5-hour session. */
+  function sessionRows(session, now) {
+    const when = (ms) => fmtWhen(ms, now);
+    return [
+      ...session.accounts.map((a) => ({
+        name: a.label || "Account",
+        value: a.out
+          ? `used up${a.resetAt ? ` · back ${when(a.resetAt)}` : ""}`
+          : `${formatPercent(a.left)} left${a.outAt ? ` · out ~${when(a.outAt)}` : ""}${a.resetAt ? ` · resets ${when(a.resetAt)}` : ""}`,
+      })),
+      ...(session.unlimited ? [{ name: "No session limit", value: `${session.unlimited} account${session.unlimited === 1 ? "" : "s"}` }] : []),
+    ];
+  }
+
+  function poolCard(feed, kind, now, detailed = false) {
     const title = kind === "codex" ? "Codex pool" : "Claude pool";
-    const pool = poolModel(feed, kind, now.getTime());
+    // Seven days is the deliberately bounded zoom-out view. A pinch can then
+    // focus on any day without making the chart's labels or projection vanish.
+    const pool = poolModel(feed, kind, now.getTime(), { back: 3.5, ahead: 3.5 });
     if (!pool) return card(`pool t3plus-w-${kind}`, title, "gauge", null, [empty(feed ? "No limits reported." : "Waiting for the home feed…")]);
     const color = POOL_COLORS[kind];
     const W = 300;
     const H = 72;
-    const x = (t) => ((t - pool.from) / (pool.until - pool.from)) * W;
     const y = (v) => H - 1 - (Math.max(0, Math.min(pool.cap, v)) / pool.cap) * (H - 8);
+    const blocked = pool.session?.blocked ?? null;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", class: "t3plus-w-plot-svg", "data-t3plus-dither-chart": "area", "aria-hidden": "true" });
     svg.style.setProperty("--pool-color", color);
+    const labels = h("div", { class: "t3plus-w-plot-labels", "aria-hidden": "true" });
+    const axis = h("div", { class: "t3plus-w-axis" });
+    const poolDither = ditherCanvas([]);
     // "Weeks used up": where the projection sits at zero.
-    let bandStart = null;
+    const empties = [];
     for (const p of [...pool.projected, { t: Infinity, left: 1 }]) {
-      if (p.left <= 0 && bandStart === null) bandStart = p.t;
-      if (p.left > 0 && bandStart !== null) {
-        const end = Math.min(p.t, pool.until);
-        svg.append(svgEl("rect", { x: x(bandStart).toFixed(1), y: 0, width: Math.max(1, x(end) - x(bandStart)).toFixed(1), height: H, class: "t3plus-w-band" }));
-        bandStart = null;
-      }
+      const open = empties.at(-1);
+      if (p.left <= 0 && open?.until !== null) empties.push({ from: p.t, until: null });
+      else if (p.left > 0 && open?.until === null) open.until = Math.min(p.t, pool.until);
     }
-    // The 5-hour limit: yellow where every usable account is (or, at this
-    // session's pace, will be) at its 5-hour limit, until the first is back.
-    const blocked = pool.session?.blocked;
-    const blockFrom = blocked ? Math.max(blocked.from, pool.from) : null;
-    const blockTo = blocked ? Math.min(blocked.to, pool.until) : null;
-    if (blocked && blockTo > blockFrom) {
-      svg.append(svgEl("rect", { x: x(blockFrom).toFixed(1), y: 0, width: Math.max(1, x(blockTo) - x(blockFrom)).toFixed(1), height: H, class: "t3plus-w-band t3plus-w-band-session" }));
-    }
-    svg.append(svgEl("path", { d: `M0 ${y(pool.cap / 2)}H${W}M0 ${H - 0.5}H${W}`, class: "t3plus-w-grid" }));
-    const line = (points) => points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.left).toFixed(1)}`).join("");
-    const area = (points) => `${line(points)}L${x(points.at(-1).t).toFixed(1)} ${H}L${x(points[0].t).toFixed(1)} ${H}Z`;
-    if (pool.recorded.length > 1) {
-      svg.append(svgEl("path", { d: area(pool.recorded), class: "t3plus-w-area" }));
-      svg.append(svgEl("path", { d: line(pool.recorded), class: "t3plus-w-line", "vector-effect": "non-scaling-stroke" }));
-    }
-    svg.append(svgEl("path", { d: area(pool.projected), class: "t3plus-w-area t3plus-w-area-projected" }));
-    svg.append(svgEl("path", { d: line(pool.projected), class: "t3plus-w-line t3plus-w-line-projected", "vector-effect": "non-scaling-stroke" }));
-    svg.append(svgEl("path", { d: `M${x(pool.now).toFixed(1)} 0V${H}`, class: "t3plus-w-now", "vector-effect": "non-scaling-stroke" }));
+    // The visible times: the whole week, or the part zoomed into.
+    let from = pool.from;
+    let until = pool.until;
+    const frac = (t) => (t - from) / (until - from);
 
-    const pct = (t) => `${((x(t) / W) * 100).toFixed(2)}%`;
-    const overlays = [h("span", { class: "t3plus-w-now-label", style: `left:${pct(pool.now)}`, text: "Now" })];
-    // One label per group of resets that land together (homeData groupResets).
-    for (const g of pool.resets) {
-      if (g.amount < pool.cap * 0.04) continue;
-      overlays.push(h("span", {
-        class: "t3plus-w-refill",
-        style: `left:${pct(g.at)}`,
-        title: resetTitle(g),
-        text: `+${formatPercent(g.amount)}`,
-      }));
+    /** Draws the chart for the current view, at full resolution. */
+    function draw() {
+      const view = poolViews.get(kind) ?? FULL_VIEW;
+      from = pool.from + view.start * (pool.until - pool.from);
+      until = from + view.span * (pool.until - pool.from);
+      const x = (t) => frac(t) * W;
+      const band = (a, b, className) => {
+        const start = Math.max(a, from);
+        const end = Math.min(b, until);
+        if (end <= start) return null;
+        return svgEl("rect", { x: x(start).toFixed(1), y: 0, width: Math.max(1, x(end) - x(start)).toFixed(1), height: H, class: className });
+      };
+      const line = (points) => points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.left).toFixed(1)}`).join("");
+      const area = (points) => `${line(points)}L${x(points.at(-1).t).toFixed(1)} ${H}L${x(points[0].t).toFixed(1)} ${H}Z`;
+      const recorded = clipSeries(pool.recorded, from, until);
+      const projected = clipSeries(pool.projected, from, until);
+      const ticks = axisTicks(from, until);
+      const nowVisible = pool.now >= from && pool.now <= until;
+      const shapes = [
+        ...empties.map((e) => band(e.from, e.until, "t3plus-w-band")),
+        // The 5-hour limit: yellow where every usable account is (or, at this
+        // session's pace, will be) at its 5-hour limit, until the first is back.
+        blocked ? band(blocked.from, blocked.to, "t3plus-w-band t3plus-w-band-session") : null,
+        svgEl("path", { d: `M0 ${y(pool.cap / 2)}H${W}M0 ${H - 0.5}H${W}${detailed ? ticks.map((tick) => `M${(tick.frac * W).toFixed(1)} 0V${H}`).join("") : ""}`, class: "t3plus-w-grid" }),
+      ];
+      const series = [];
+      const addSeries = (points, suffix, style) => {
+        if (points.length < 2) return;
+        shapes.push(svgEl("path", { d: area(points), class: `t3plus-w-area${suffix && ` t3plus-w-area${suffix}`}` }));
+        shapes.push(svgEl("path", { d: line(points), class: `t3plus-w-line${suffix && ` t3plus-w-line${suffix}`}`, "vector-effect": "non-scaling-stroke" }));
+        series.push({ points: points.map((p) => [frac(p.t), y(p.left) / H]), color, ...style });
+      };
+      addSeries(recorded, "", { fillAlpha: 0.85 });
+      addSeries(projected, "-projected", { fillAlpha: 0.4, lineAlpha: 0.8, dashed: true });
+      if (nowVisible) shapes.push(svgEl("path", { d: `M${x(pool.now).toFixed(1)} 0V${H}`, class: "t3plus-w-now", "vector-effect": "non-scaling-stroke" }));
+      svg.replaceChildren(...shapes.filter(Boolean));
+
+      // A label by an edge hangs inward from its time, so the card never cuts it.
+      const label = (t, className, text, title) => {
+        const f = frac(t);
+        if (f < 0 || f > 1) return null;
+        const el = h("span", { class: className, style: `left:${(f * 100).toFixed(2)}%`, text, ...(title ? { title } : {}) });
+        if (f < 0.08 || f > 0.92) el.setAttribute("data-edge", f < 0.5 ? "start" : "end");
+        return el;
+      };
+      const blockFrom = blocked ? Math.max(blocked.from, from) : 0;
+      const blockTo = blocked ? Math.min(blocked.to, until) : 0;
+      labels.replaceChildren(...[
+        label(pool.now, "t3plus-w-now-label", "Now"),
+        // One label per group of resets that land together (homeData groupResets).
+        ...pool.resets.filter((g) => g.amount >= pool.cap * 0.04).map((g) => label(g.at, "t3plus-w-refill", `+${formatPercent(g.amount)}`, resetTitle(g))),
+        blocked && x(blockTo) - x(blockFrom) >= 12 ? label((blockFrom + blockTo) / 2, "t3plus-w-session-label", "5h") : null,
+      ].filter(Boolean));
+      axis.replaceChildren(...ticks.map((tick) => h("span", { style: `left:${(tick.frac * 100).toFixed(2)}%`, text: tick.text })));
+      poolDither.setSeries(series);
+      poolPlot.toggleAttribute("data-zoomed", view.span < 1);
     }
-    if (blocked && blockTo > blockFrom && x(blockTo) - x(blockFrom) >= 12) {
-      overlays.push(h("span", { class: "t3plus-w-session-label", style: `left:${pct((blockFrom + blockTo) / 2)}`, text: "5h" }));
-    }
-    const ticks = [];
-    const first = new Date(pool.from);
-    first.setHours(24, 0, 0, 0);
-    for (let t = first.getTime(); t < pool.until; t += 86400000) {
-      if (x(t) < 12 || x(t) > W - 12) continue;
-      ticks.push(h("span", { style: `left:${pct(t)}`, text: DAYS[new Date(t).getDay()] }));
-    }
-    const frac = (points) => points.map((p) => [x(p.t) / W, y(p.left) / H]);
-    const poolDither = dither([
-      ...(pool.recorded.length > 1 ? [{ points: frac(pool.recorded), color, fillAlpha: 0.85 }] : []),
-      { points: frac(pool.projected), color, fillAlpha: 0.4, lineAlpha: 0.8, dashed: true },
-    ]);
-    const poolPlot = h("div", { class: "t3plus-w-plot", role: "img", "aria-label": `${title}: ${formatPercent(pool.left)} left of ${formatPercent(pool.cap)} this week${pool.runsOutAt ? `, runs out ${fmtWhen(pool.runsOutAt, pool.now)} at the usual pace` : ""}${blocked ? `, at the 5-hour limit ${fmtWhen(blocked.from, pool.now)} to ${fmtWhen(blocked.to, pool.now)}` : ""}` }, [poolDither, svg, ...overlays]);
+    const poolPlot = h("div", { class: "t3plus-w-plot", role: "img", "aria-label": `${title}: ${formatPercent(pool.left)} left of ${formatPercent(pool.cap)} this week${pool.runsOutAt ? `, runs out ${fmtWhen(pool.runsOutAt, pool.now)} at the usual pace` : ""}${blocked ? `, at the 5-hour limit ${fmtWhen(blocked.from, pool.now)} to ${fmtWhen(blocked.to, pool.now)}` : ""}. Scroll or pinch to zoom in to a day, scroll sideways to pan, double-click for the week` }, [poolDither.canvas, svg, labels]);
+    draw();
+    attachPoolZoom(kind, poolPlot, draw);
     const points = [...pool.recorded.map((p) => ({ ...p, projected: false })), ...pool.projected.slice(1).map((p) => ({ ...p, projected: true }))];
-    plotHovers.set(poolPlot, (frac) => {
-      const t = pool.from + frac * (pool.until - pool.from);
+    plotHovers.set(poolPlot, (at) => {
+      const t = from + at * (until - from);
       let best = points[0];
       for (const p of points) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
       if (!best) return null;
@@ -246,19 +340,9 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       const when = (ms) => fmtWhen(ms, pool.now);
       const inBlock = blocked && best.t >= blocked.from && best.t < blocked.to;
       // Now: each account's 5-hour session; in the yellow band: until when.
-      const sessions = best.t === pool.now && pool.session
-        ? [
-            ...pool.session.accounts.map((a) => ({
-              name: `${a.label || "Account"} 5-hour`,
-              value: a.out
-                ? `at limit${a.resetAt ? ` · back ${when(a.resetAt)}` : ""}`
-                : `${formatPercent(a.left)} left${a.outAt ? ` · out ~${when(a.outAt)}` : ""}${a.resetAt ? ` · resets ${when(a.resetAt)}` : ""}`,
-            })),
-            ...(pool.session.unlimited ? [{ name: "No 5-hour limit", value: `${pool.session.unlimited} account${pool.session.unlimited === 1 ? "" : "s"}` }] : []),
-          ]
-        : [];
+      const sessions = best.t === pool.now && pool.session ? sessionRows(pool.session, pool.now).map((row) => ({ ...row, name: `${row.name}${row.name === "No session limit" ? "" : " 5-hour"}` })) : [];
       return {
-        frac: x(best.t) / W,
+        frac: Math.max(0, Math.min(1, frac(best.t))),
         dots: [{ y: y(best.left) / H, color }],
         content: {
           label: `${fmtWhen(best.t, pool.now)}${best.t === pool.now ? " · now" : best.projected ? " · projected" : ""}`,
@@ -273,18 +357,16 @@ export function createHomeView(doc, { variant = "home" } = {}) {
         },
       };
     });
-    const status = pool.runsOutAt
-      ? h("span", { class: "t3plus-w-warn", text: `Runs out ${fmtWhen(pool.runsOutAt, pool.now)}` })
-      : h("span", { class: "t3plus-w-muted", text: "Lasts the week" });
-    return card(`pool t3plus-w-${kind}`, title, "gauge", [status], [
-      h("div", { class: "t3plus-w-pool-head" }, [
-        h("span", { class: "t3plus-w-big-num", text: formatPercent(pool.left) }),
-        h("span", { class: "t3plus-w-muted", text: `left of ${formatPercent(pool.cap)}` }),
-        pool.nextRefill ? h("span", { class: "t3plus-w-next", title: resetTitle(pool.nextRefill, "Next weekly reset") }, [`+${formatPercent(pool.nextRefill.amount)} `, h("span", { class: "t3plus-w-muted", text: fmtWhen(pool.nextRefill.at, pool.now) })]) : null,
-      ]),
-      poolPlot,
-      h("div", { class: "t3plus-w-axis" }, ticks),
+    const status = poolStatus(pool);
+    const head = h("div", { class: "t3plus-w-pool-head" }, [
+      h("span", { class: "t3plus-w-big-num", text: formatPercent(pool.left) }),
+      h("span", { class: "t3plus-w-muted", text: `left of ${formatPercent(pool.cap)}` }),
+      // The Limits page names the provider above the graph, so its card needs no header row.
+      detailed ? h("span", { class: "t3plus-w-pool-status" }, [status]) : null,
+      pool.nextRefill ? h("span", { class: "t3plus-w-next", title: resetTitle(pool.nextRefill, "Next weekly reset") }, [`+${formatPercent(pool.nextRefill.amount)} `, h("span", { class: "t3plus-w-muted", text: fmtWhen(pool.nextRefill.at, pool.now) })]) : null,
     ]);
+    if (detailed) return h("div", { class: `t3plus-w-pool t3plus-w-${kind}` }, [head, poolPlot, axis]);
+    return card(`pool t3plus-w-${kind}`, title, "gauge", [status], [head, poolPlot, axis]);
   }
 
   function resetTitle(group, heading = "Weekly reset") {
@@ -414,8 +496,8 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       marked = null;
       for (const d of dithers) d.disconnect();
       dithers = [];
-      if (variant === "pool") {
-        element.replaceChildren(poolCard(model.feed, model.kind === "codex" ? "codex" : "claude", now));
+      if (variant === "pool" || variant === "limits") {
+        element.replaceChildren(poolCard(model.feed, model.kind === "codex" ? "codex" : "claude", now, variant === "limits"));
         return true;
       }
       const projects = model.feed ? profileProjectSet(model.feed, model.profile) : new Set();
@@ -425,7 +507,10 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       };
       const ui = { doc, h, card, empty, dither, plotHovers, tip: tipTarget };
       const extras = model.feed
-        ? [model.feed.weather ? weatherCard(ui, model.feed.weather, now) : null, model.feed.status ? statusCard(ui, model.feed.status, now) : null].filter(Boolean)
+        ? [
+            model.feed.weather ? weatherCard(ui, model.feed.weather, now) : null,
+            model.feed.status ? statusCard(ui, model.feed.status, now) : null,
+          ].filter(Boolean)
         : [];
       element.replaceChildren(poolCard(model.feed, "codex", now), poolCard(model.feed, "claude", now), activityCard(model.feed, projects, now), usageCard(model.feed, now), ...extras);
       return true;
@@ -434,6 +519,7 @@ export function createHomeView(doc, { variant = "home" } = {}) {
     destroy() {
       for (const d of dithers) d.disconnect();
       dithers = [];
+      poolViews.clear();
       tip.remove();
     },
   };

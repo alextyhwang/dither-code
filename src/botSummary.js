@@ -86,6 +86,32 @@ function format(kind, date) {
   return formatter.format(date);
 }
 
+/** Time until `value` as "45m", "5h" or "2d" ("now" when due, "" when unreadable). */
+export function nextRunIn(value, now = new Date()) {
+  const at = Date.parse(value ?? "");
+  if (!Number.isFinite(at)) return "";
+  const minutes = Math.round((at - now.getTime()) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`;
+  return `${Math.round(minutes / (60 * 24))}d`;
+}
+
+/**
+ * The badge on a routine tile's face: what wants the owner (a question or
+ * approval, a failed run, an unread result), else the time to its next run
+ * ("5h"). { kind, text }; kind "none" draws none (running: the face moves;
+ * paused: the face is greyed).
+ */
+export function routineBadge(feed, key, bot = null, now = new Date()) {
+  const entry = feedEntry(feed, key);
+  const state = routineState(bot?.status ?? entry?.status, entry);
+  if (state === "attention") return { kind: requestKind(bot?.thread) === "question" ? "question" : "attention", text: "" };
+  if (state === "failed" || state === "new") return { kind: state, text: "" };
+  const text = state === "quiet" && entry?.nextRunAt ? nextRunIn(entry.nextRunAt, now) : "";
+  return text ? { kind: "next", text } : { kind: "none", text: "" };
+}
+
 const STATE_TEXT = { failed: "Last run failed", new: "New result", running: "Running now", paused: "Paused" };
 
 /**

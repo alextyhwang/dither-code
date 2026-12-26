@@ -22,10 +22,11 @@ showing (threads in a collapsed shelf). install_feed_task.ps1 runs it every
     bots:    { "<threadId>": { text: "", role: "assistant", at: null, model, effort, computer,
                                projectId, status, pinned, settled, snoozed,
                                children, updatedAt, nextRunAt?, lastRunAt?, lastRun?,
-                               paused?, routine?, title? } }
+                               paused?, routine?, title?, projectTitle? } }
              routine: true and title (the schedule's) mark a scheduled thread
-             without the marker; lastRun is "ok" or "failed"; paused: schedules
-             exist, none enabled
+             without the marker; projectTitle is the project's T3 title (t3+
+             groups routines by project under that name); lastRun is "ok"
+             or "failed"; paused: schedules exist, none enabled
     routineRuns: { "<older run threadId>": "<latest run threadId>" }
              earlier runs of a new-thread schedule, which leave the sidebar lists
     assistant: { projectId, title }
@@ -363,6 +364,14 @@ def collect(db_path: str, assistant_project: str | None = feedconfig.ASSISTANT_P
                 **schedule_fields(schedule),
             }
         runs = {old: latest for old, latest in runs.items() if latest in bots and old not in bots}
+        titles = {}
+        for bot in bots.values():
+            project = bot.get("projectId")
+            if project:
+                if project not in titles:
+                    titles[project] = project_title(conn, project)
+                if titles[project]:
+                    bot["projectTitle"] = titles[project]
         assistant = {"projectId": assistant_project, "title": project_title(conn, assistant_project)} if assistant_project else {}
         return bots, project_threads(conn, projects, {**bots, **runs}, children, now), runs, assistant
     finally:

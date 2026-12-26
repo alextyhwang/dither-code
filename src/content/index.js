@@ -22,6 +22,7 @@ import { createImageStore } from "../imageStore.js";
 import { createProfileViewStore } from "../profiles.js";
 import { createConfigProvider, createRuntimeFetcher } from "../remoteConfig.js";
 import { createSettingsStore } from "../settings.js";
+import { HOME_FEED_ENDPOINT } from "../hosts.js";
 import { ASSISTANT_GROUP, TASKS_BASE } from "../personal.js";
 import { STORAGE_KEYS } from "../config.js";
 
@@ -98,7 +99,8 @@ const app = createT3Plus({
   groupViewStore: createGroupViewStore(area, changed),
   projectProfileStore: createProjectProfileStore(area, changed),
   botFeed: createBotFeed({ area, fetchRemote }),
-  homeFeed: createHomeFeed({ area, fetchRemote }),
+  // Without a feed (FEED_BASE) there are no pools: T3's own usage rows stay.
+  homeFeed: HOME_FEED_ENDPOINT ? createHomeFeed({ area, fetchRemote }) : null,
   assistantGroup: ASSISTANT_GROUP,
   // Tasks and Calendar need a task API (TASKS_BASE); without one they stay off.
   calendarFeed: TASKS_BASE ? createCalendarFeed({

@@ -5,7 +5,7 @@ import { parseBotFeedText, routineMatcher } from "../src/botFeed.js";
 import { botSummaryText, nextRunText, ROUTINE_RANK, routineState } from "../src/botSummary.js";
 import { classifyBots, classifyBotsWithFallback } from "../src/bots.js";
 import { DEFAULT_BOT_MARKER, STORAGE_KEYS, T3PLUS } from "../src/config.js";
-import { findSidebarInner, scanSidebar } from "../src/sidebar.js";
+import { findSidebarInner, renderedSidebarSequence, scanSidebar } from "../src/sidebar.js";
 import { createApp, createDom, createFakeChromeStorage, settle } from "./helpers.js";
 
 // Neutral stand-in data: one router bot ("Dispatcher") in project "ops".
@@ -151,7 +151,7 @@ test("the Assistant heads its project's inbox threads, other bots follow, and th
   assert.equal(plan.workingItems[0].children, 3);
   assert.equal(plan.workingItems[1].thread.parent, "shelf:working", "T3's Working copy stays in Working");
   assert.deepEqual(keys(plan.routines), ["env1:bot2"], "every other bot row is a routine");
-  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1"], "the old bot thread's row is hidden");
+  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1", "env1:bot2"], "the old bot thread's row is hidden, and so is T3's row of a routine t3+ draws");
   // The Assistant's threads elsewhere read as its own: in Snoozed and Settled (o6, o5),
   // and workers (o3 in the inbox, o9 in Working); sub-threads and other projects never.
   assert.deepEqual(plan.elsewhere.map((t) => t.key).sort(), ["env1:o3", "env1:o5", "env1:o6", "env1:o9"]);
@@ -215,10 +215,10 @@ test("the Assistant always heads the list, drawn by t3+, with no bot thread", ()
 test("a folded Assistant hides its rows, except the open thread and running ones", () => {
   const { scan, bots } = scanOf([ROWS.bot, ROWS.helper, ROWS.child, ROWS.child2, ROWS.other, ROWS.worker]);
   const folded = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, view: { assistant: false } });
-  assert.deepEqual(liKeys(folded.hidden), ["env1:bot1", "env1:o2"], "only the Assistant's threads fold; o1 is running");
+  assert.deepEqual(liKeys(folded.hidden), ["env1:bot1", "env1:bot2", "env1:o2"], "only the Assistant's threads fold; o1 is running; the routine is drawn by t3+");
   assert.ok(folded.workingItems.some((item) => item.key === "env1:o4"), "a drawn running thread stays in Working");
   const open = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, routeKey: "env1:o2", view: { assistant: false } });
-  assert.deepEqual(liKeys(open.hidden), ["env1:bot1"], "the open one stays");
+  assert.deepEqual(liKeys(open.hidden), ["env1:bot1", "env1:bot2"], "the open one stays");
 });
 
 test("mergeGroupVisibility: the Assistant's rows follow it through profiles; closed sections hide", () => {
@@ -243,6 +243,39 @@ function startApp(rows, { path = "/env1/x1", feed = FEED, storage = createFakeCh
 
 const listKeys = (doc) => [...doc.querySelectorAll("#thread-list > li")].map((li) => li.getAttribute("data-thread-item") ?? li.getAttribute("data-t3plus-section") ?? li.getAttribute(T3PLUS.standInAttr));
 const order = (doc, key) => Number(doc.querySelector(`[data-thread-item="${key}"], [data-t3plus-section="${key}"]`).style.getPropertyValue("--t3plus-group-order") || 0);
+
+test("renderedSidebarSequence follows CSS order, skips filtered rows, and expands routine tiles", () => {
+  const dom = createDom("/env1/current", sidebar([]));
+  const list = dom.window.document.querySelector("#thread-list");
+  list.innerHTML = `
+    <li data-t3plus-standin="env1:home" data-t3plus-group="header" style="--t3plus-group-order:-10000"></li>
+    <li data-thread-item="env1:native" style="--t3plus-group-order:0"></li>
+    <li data-t3plus-routine-shelf style="--t3plus-group-order:10001">
+      <div data-t3plus-routine-key="env1:r1"></div>
+      <div data-t3plus-routine-key="env1:r2" data-t3plus-filtered></div>
+    </li>
+    <li data-thread-item="env1:hidden" hidden></li>`;
+  assert.deepEqual(renderedSidebarSequence(dom.window.document.querySelector('[data-slot="sidebar-inner"]')).map(({ key, kind }) => [key, kind]), [
+    ["env1:home", "home"], ["env1:native", "thread"], ["env1:r1", "thread"],
+  ]);
+});
+
+test("settling a row opens the next visible custom-sidebar item", async () => {
+  const { dom, doc, app } = startApp([ROWS.child2, ROWS.other], { path: "/env1/o2" });
+  const target = doc.querySelector('[data-sidebar-row="env1:x1"]');
+  let opened = 0;
+  target.addEventListener("click", () => { opened += 1; });
+  const action = doc.createElement("button");
+  action.type = "button";
+  action.textContent = "Settle";
+  doc.querySelector('[data-sidebar-row="env1:o2"]').append(action);
+  await app.start();
+  app.watcher.flush();
+  action.click();
+  await new Promise((resolve) => dom.window.setTimeout(resolve, 250));
+  assert.equal(opened, 1);
+  app.stop();
+});
 
 test("app: the Assistant on top, then the inbox, Working, Routines, Settled; rows are ordered with CSS order, never moved", async () => {
   const rows = [ROWS.other, ROWS.child, ROWS.helper, ROWS.bot, ROWS.child2, shelfHeader("working"), ROWS.workingShelf, shelfHeader("settled"), ROWS.settled];
@@ -276,7 +309,7 @@ test("app: the Assistant on top, then the inbox, Working, Routines, Settled; row
     order(doc, "env1:o1"),
     order(doc, "env1:o4"),
     orderOf(routinesHeader),
-    order(doc, "env1:bot2"),
+    orderOf(doc.querySelector(".t3plus-routine-shelf")),
     orderOf(shelf("settled")),
     order(doc, "env1:o5"),
   ];
@@ -296,14 +329,17 @@ test("app: the Assistant on top, then the inbox, Working, Routines, Settled; row
   // Settled moves below the Routines as a block, in T3's sequence.
   assert.equal(shelf("settled").getAttribute(T3PLUS.groupAttr), "later");
   assert.equal(doc.querySelector('[data-thread-item="env1:o5"]').getAttribute(T3PLUS.groupAttr), "later");
-  assert.equal(doc.querySelector('[data-thread-item="env1:bot2"]').getAttribute(T3PLUS.groupAttr), "routine");
+  // The routine is drawn by t3+ (a tile in its group); T3's row for it is hidden in place.
+  assert.equal(doc.querySelector('[data-thread-item="env1:bot2"]').hasAttribute("hidden"), true);
+  assert.equal(doc.querySelector('[data-thread-item="env1:bot2"]').hasAttribute(T3PLUS.groupAttr), false);
+  assert.ok(doc.querySelector('.t3plus-routine-shelf .t3plus-routine-tile[data-t3plus-routine-key="env1:bot2"]'));
   // Sub-thread count: t3+'s pill is for the one-line rows under Home; a running
   // thread (o1, 3 sub-threads) is T3's card in Working, with T3's own counts.
   assert.equal(doc.querySelector('[data-thread-item="env1:o1"]').getAttribute(T3PLUS.groupAttr), "working");
   assert.equal(doc.querySelector('[data-thread-item="env1:o1"] [dir="auto"]').hasAttribute(T3PLUS.subCountAttr), false);
   assert.equal(doc.querySelector('[data-thread-item="env1:o2"] [dir="auto"]').hasAttribute(T3PLUS.subCountAttr), false);
   assert.equal(doc.querySelector(".t3plus-group-end"), null, "no separator line between bots and the inbox");
-  assert.equal(doc.querySelectorAll(`[${T3PLUS.standInAttr}]`).length, 1, "every row but the Assistant's is T3's own");
+  assert.equal(doc.querySelectorAll(`[${T3PLUS.standInAttr}]`).length, 1, "every thread row but the Assistant's and the routines is T3's own");
   app.stop();
   assert.equal(doc.querySelector(`[${T3PLUS.groupAttr}]`), null);
   assert.equal(doc.querySelector("[data-t3plus-section]"), null);
@@ -357,7 +393,7 @@ test("app: inbox rows stay visible when legacy Normal state is closed", async ()
   app.watcher.flush();
   const hidden = (key) => doc.querySelector(`[data-thread-item="${key}"]`).hasAttribute("hidden");
   assert.equal(doc.querySelector('[data-t3plus-section="normal"]'), null);
-  assert.deepEqual(["env1:bot1", "env1:bot2", "env1:o1", "env1:x1", "env1:o3"].map(hidden), [true, false, false, false, false], "only the old bot row");
+  assert.deepEqual(["env1:bot1", "env1:bot2", "env1:o1", "env1:x1", "env1:o3"].map(hidden), [true, true, false, false, false], "only the old bot row, and the routine t3+ draws");
   assert.deepEqual(storage.area.data.get(STORAGE_KEYS.assistantGroup), { normal: false, assistant: true }, "legacy state is left readable but no longer controls the inbox");
   app.stop();
   assert.equal(hidden("env1:x1"), false);
@@ -408,7 +444,7 @@ test("app: the Assistant's second line is its summary and chevron; the chevron f
   assert.equal(dom.window.location.pathname, "/env1/x1", "the chevron does not open the Assistant");
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   const hidden = (key) => doc.querySelector(`[data-thread-item="${key}"]`).hasAttribute("hidden");
-  assert.deepEqual(["env1:o1", "env1:o4", "env1:o2", "env1:bot1", "env1:bot2", "env1:x1"].map(hidden), [false, false, true, true, false, false], "running threads stay");
+  assert.deepEqual(["env1:o1", "env1:o4", "env1:o2", "env1:bot1", "env1:bot2", "env1:x1"].map(hidden), [false, false, true, true, true, false], "running threads stay (the routine's T3 row is always hidden: t3+ draws it)");
   assert.deepEqual(storage.area.data.get(STORAGE_KEYS.assistantGroup), { assistant: false, routines: true });
   app.stop();
   assert.equal(doc.querySelector(".t3plus-bot-summary"), null);
@@ -485,7 +521,7 @@ test("CSS: thread rows find T3's top line by position, never by .h-5 (T3 Nightly
   assert.match(rules, /:has\(> :first-child > \.group\\\/sidebar-status-slot\)/);
 });
 
-test("CSS: Home rows are flush; title-first rows under Title first, one line without it", async () => {
+test("CSS: Home rows are flush and one line (title, status) with Title first on or off; outweigh the title-first grid", async () => {
   const { css, block } = await ROW_CSS();
   assert.doesNotMatch(css, /li\[data-t3plus-group="item"\] \{\s*padding-inline-start/, "no folder indent under Home");
   const home = block.split("/* ---------- The Assistant's threads (under its row) ----------")[1];
@@ -694,24 +730,79 @@ test("app: routines get a face, the Routines label and their state; quiet ones a
   await app.start();
   app.watcher.flush();
   const li = (key) => doc.querySelector(`[data-thread-item="${key}"]`);
+  const tile = (key) => doc.querySelector(`.t3plus-routine-tile[data-t3plus-routine-key="${key}"]`);
+  const row = (key) => doc.querySelector(`[${T3PLUS.standInAttr}="${key}"]`);
+  const orderOf = (el) => Number(el.style.getPropertyValue("--t3plus-group-order") || 0);
+  // T3's rows stay decorated (ready for Working) but hidden: t3+ draws every routine.
   for (const key of ["env1:r1", "env1:r2", "env1:r3"]) {
     assert.ok(li(key).querySelector(`[${T3PLUS.botAttr}]`), key);
     assert.ok(li(key).querySelector(".t3plus-bot-avatar"), key);
+    assert.equal(li(key).hasAttribute("hidden"), true, key);
+    assert.ok(tile(key).querySelector(".t3plus-bot-avatar").style.getPropertyValue("--t3plus-bot-fill"), key);
   }
-  assert.equal(li("env1:r1").getAttribute("data-t3plus-routine"), "quiet");
-  assert.equal(li("env1:r4").getAttribute("data-t3plus-routine"), "paused");
-  assert.equal(li("env1:r5").getAttribute("data-t3plus-routine"), "attention");
+  assert.equal(tile("env1:r1").getAttribute("data-t3plus-routine"), "quiet");
+  assert.equal(tile("env1:r4").getAttribute("data-t3plus-routine"), "paused");
+  assert.equal(row("env1:r5").getAttribute("data-t3plus-routine"), "attention");
   assert.equal(li("env1:r2").querySelector(`[${T3PLUS.botTitleAttr}]`).getAttribute(T3PLUS.botTitleAttr).split(" · ")[0], "Last run failed");
-  assert.equal(li("env1:r4").querySelector(`[${T3PLUS.botTitleAttr}]`).getAttribute(T3PLUS.botTitleAttr), "Paused");
+  assert.match(tile("env1:r2").getAttribute("aria-label"), /^Inbox rules, Last run failed/);
+  assert.equal(tile("env1:r2").querySelector(".t3plus-routine-badge").getAttribute("data-kind"), "failed");
+  assert.equal(tile("env1:r1").querySelector(".t3plus-routine-badge").getAttribute("data-kind"), "next", "a quiet routine shows the time to its next run");
+  assert.equal(tile("env1:r4").querySelector(".t3plus-routine-badge").getAttribute("data-kind"), "none", "a paused one shows none");
+  assert.equal(tile("env1:r1").parentElement.style.getPropertyValue("--t3plus-cols"), "2", "a pair spreads across the row");
+  assert.equal(tile("env1:r3").parentElement.style.getPropertyValue("--t3plus-cols"), "1");
   assert.equal(doc.querySelector(".t3plus-routines-count").textContent, "4", "popped routines are out of the section");
+  // r1 and r2 share the ops project, side by side under its name; r3 and r4 each stand under theirs.
+  const group = (key) => tile(key).parentElement;
+  assert.equal(group("env1:r1"), group("env1:r2"));
+  assert.deepEqual([...group("env1:r1").children].map((t) => t.getAttribute("data-t3plus-routine-key")), ["env1:r2", "env1:r1"], "by attention inside a group");
+  const groups = [...doc.querySelectorAll(".t3plus-routine-group")];
+  assert.deepEqual(groups.map((g) => [g.querySelector(".t3plus-routine-group-label").textContent, [...g.querySelectorAll(".t3plus-routine-tile")].map((t) => t.getAttribute("data-t3plus-routine-key"))]), [
+    ["ops", ["env1:r2", "env1:r1"]],
+    ["home", ["env1:r3"]],
+    ["games", ["env1:r4"]],
+  ]);
   // Popped (a question, an unread result) under the Assistant's threads, above the inbox; the rest below.
-  const sequence = ["env1:o2", "env1:r5", "env1:r6", "env1:r2", "env1:r3", "env1:r1", "env1:r4"].map((k) => order(doc, k));
+  const shelf = doc.querySelector(".t3plus-routine-shelf");
+  const sequence = [order(doc, "env1:o2"), orderOf(row("env1:r5")), orderOf(row("env1:r6")), orderOf(shelf)];
   assert.deepEqual([...sequence].sort((a, b) => a - b), sequence);
-  assert.ok(order(doc, "env1:r6") < 0, "popped routines sit above T3's inbox");
-  assert.ok(order(doc, "env1:r2") > 0, "the section sits below T3's inbox");
+  assert.ok(orderOf(row("env1:r6")) < 0, "popped routines sit above T3's inbox");
+  assert.ok(orderOf(shelf) > 0, "the section sits below T3's inbox");
+  // A quiet check rebuilds nothing.
+  const before = groups[0];
+  app.watcher.flush();
+  assert.equal(doc.querySelector(".t3plus-routine-group"), before);
   app.stop();
   assert.equal(doc.querySelector(".t3plus-routines-header"), null);
   assert.equal(doc.querySelector("[data-t3plus-routine]"), null);
+});
+
+test("app: a routine that was read keeps its place while the pointer is over the sidebar, and moves once it leaves", async () => {
+  const { dom, doc, app } = startApp(ROUTINE_ROWS, { feed: ROUTINE_FEED });
+  await app.start();
+  app.watcher.flush();
+  try {
+    const popped = () => doc.querySelector(`[${T3PLUS.standInAttr}="env1:r6"]`);
+    const tile = () => doc.querySelector('.t3plus-routine-tile[data-t3plus-routine-key="env1:r6"]');
+    assert.ok(popped() && !tile(), "an unread result pops up above the inbox");
+    const inside = doc.querySelector("#thread-list");
+    inside.dispatchEvent(new dom.window.MouseEvent("pointerover", { bubbles: true }));
+    // The owner opens it: T3 marks it read.
+    const row = doc.querySelector('[data-sidebar-row="env1:r6"]');
+    row.setAttribute("aria-label", "[[t3plus:bot:v1]] Fresh result, games");
+    app.watcher.flush();
+    assert.ok(popped() && !tile(), "held under the pointer");
+    assert.equal(popped().hasAttribute("hidden"), false);
+    // A move inside the sidebar keeps it; leaving the page lets it go.
+    inside.dispatchEvent(new dom.window.MouseEvent("pointerout", { bubbles: true, relatedTarget: doc.querySelector(".t3plus-routines-toggle") }));
+    app.watcher.flush();
+    assert.ok(popped());
+    inside.dispatchEvent(new dom.window.MouseEvent("pointerout", { bubbles: true, relatedTarget: null }));
+    app.watcher.flush();
+    assert.equal(popped(), null);
+    assert.ok(tile(), "back in its group");
+  } finally {
+    app.stop();
+  }
 });
 
 test("routine second line: state first, then the next run, from schedule data only", () => {
@@ -782,19 +873,22 @@ test("routines are named after their schedule; earlier runs leave the sidebar; s
   assert.equal(bots.find((b) => b.key === "env1:r2").titleLabel, "Daily inbox cleanup");
   assert.deepEqual(keys(plan.items), ["env1:o2"], "earlier runs are not the Assistant's threads");
   assert.equal(plan.openThreads, 1);
-  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1", "env1:run1", "env1:run2", "env1:run3"], "earlier runs, the shelf copy and the old bot row are hidden");
+  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1", "env1:r2", "env1:run1", "env1:run2", "env1:run3"], "earlier runs, T3's rows of drawn routines and the old bot row are hidden");
   // Failed, then quiet by next run. Running routines (r9, r10) are in T3's Working shelf, not here.
   assert.deepEqual(keys(plan.routines), ["env1:r2", "env1:run3", "env1:r7", "env1:r8"]);
   assert.deepEqual(plan.routines.map((r) => [r.standIn, r.label ?? null, r.state]), [
-    [false, null, "failed"],
+    [true, "Daily inbox cleanup", "failed"],
     [true, "Morning intake", "quiet"],
     [true, "Room booking", "quiet"],
     [true, "Weekly report", "quiet"],
   ]);
   assert.match(plan.routines[1].line, /^Next /);
+  assert.deepEqual(plan.routines[1].badge, { kind: "next", text: "24h" });
+  assert.deepEqual(plan.routines[0].badge, { kind: "failed", text: "" });
+  assert.deepEqual(plan.routineGroups.map((g) => [g.id, keys(g.routines)]), [["project:p-ops", ["env1:r2", "env1:run3", "env1:r7", "env1:r8"]]]);
   // The open earlier run stays where T3 put it.
   const open = runsPlan({ routeKey: "env1:run1" }).plan;
-  assert.deepEqual(liKeys(open.hidden), ["env1:bot1", "env1:run2", "env1:run3"]);
+  assert.deepEqual(liKeys(open.hidden), ["env1:bot1", "env1:r2", "env1:run2", "env1:run3"]);
 });
 
 test("folded Routines keep the ones that want you and the open one", () => {
@@ -815,10 +909,11 @@ test("app: the Routines header folds the section; drawn routine rows open their 
   app.watcher.flush();
   try {
     const standIn = (key) => doc.querySelector(`[${T3PLUS.standInAttr}="${key}"]`);
-    assert.equal(standIn("env1:run3").querySelector(".t3plus-standin-name").textContent, "Morning intake");
-    assert.equal(standIn("env1:run3").getAttribute("data-t3plus-routine"), "quiet");
-    assert.ok(standIn("env1:run3").querySelector(".t3plus-bot-avatar").style.getPropertyValue("--t3plus-bot-fill"));
-    assert.equal(standIn("env1:r7").getAttribute(T3PLUS.groupAttr), "routine");
+    const tile = (key) => doc.querySelector(`.t3plus-routine-tile[data-t3plus-routine-key="${key}"]`);
+    assert.equal(tile("env1:run3").querySelector(".t3plus-routine-tile-name").textContent, "Morning intake");
+    assert.equal(tile("env1:run3").getAttribute("data-t3plus-routine"), "quiet");
+    assert.ok(tile("env1:run3").querySelector(".t3plus-bot-avatar").style.getPropertyValue("--t3plus-bot-fill"));
+    assert.equal(tile("env1:r7").closest("li").getAttribute(T3PLUS.groupAttr), "routine-shelf");
     assert.equal(doc.querySelector('[data-thread-item="env1:run3"]').hasAttribute("hidden"), true, "the Settled copy is hidden");
     assert.equal(doc.querySelector('[data-thread-item="env1:run1"]').hasAttribute("hidden"), true);
     const running = doc.querySelector('[data-thread-item="env1:r10"]');
@@ -832,19 +927,21 @@ test("app: the Routines header folds the section; drawn routine rows open their 
     toggle.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     await settle();
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
-    assert.equal(standIn("env1:run3").hasAttribute("hidden"), true, "quiet routines fold away");
-    assert.equal(doc.querySelector('[data-thread-item="env1:r2"]').hasAttribute("hidden"), false, "a failed run stays");
+    assert.equal(tile("env1:run3"), null, "quiet routines fold away");
+    assert.ok(tile("env1:r2"), "a failed run stays");
     assert.equal(doc.querySelector(".t3plus-routines-count").textContent, "4", "the count stays the section's size");
     assert.deepEqual(storage.area.data.get(STORAGE_KEYS.assistantGroup), { assistant: true, routines: false });
 
     dom.window.history.replaceState({ __TSR_index: 1, key: "k", __TSR_key: "k" }, "");
-    standIn("env1:r7").querySelector('[role="button"]').dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    toggle.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    await settle();
+    tile("env1:r7").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     assert.equal(dom.window.location.pathname, "/env1/r7");
   } finally {
     app.stop();
   }
   assert.equal(doc.querySelector(".t3plus-routines-header"), null);
-  assert.equal(doc.querySelector(`[${T3PLUS.standInAttr}="env1:run3"]`), null);
+  assert.equal(doc.querySelector(".t3plus-routine-shelf, .t3plus-routine-tile"), null);
 });
 
 test("CSS: the Assistant's face has no frame", async () => {
@@ -864,4 +961,22 @@ test("CSS: a bot's name in the Working shelf is gray until hovered, focused or o
     css,
     /\[data-t3plus-bot\]\[data-sidebar-parent="shelf:working"\]:not\(:hover, :focus-visible, :focus-within, \[aria-current="page"\]\) \[data-t3plus-bot-top\]::before\s*\{\s*color: color-mix\(in srgb, var\(--foreground\) 75%, transparent\);/,
   );
+});
+
+test("app: rows a T3 shelf adds when it opens are placed before the next paint, not after the throttle", async () => {
+  const { dom, doc, app } = startApp([...ROUTINE_ROWS, shelfHeader("snoozed")], { feed: ROUTINE_FEED });
+  try {
+    await app.start();
+    await settle();
+    app.watcher.flush();
+    const header = doc.querySelector('[data-sidebar-row="shelf:snoozed"]').closest("li");
+    assert.equal(header.getAttribute(T3PLUS.groupAttr), "later");
+    header.insertAdjacentHTML("afterend", ROWS.snoozed);
+    await new Promise((r) => queueMicrotask(r)); // the test throttle is 10 s
+    const row = doc.querySelector('[data-sidebar-row="env1:o6"]').closest("li");
+    assert.equal(row.getAttribute(T3PLUS.groupAttr), "later", "below the Routines with its shelf");
+  } finally {
+    app.stop();
+    dom.window.close();
+  }
 });

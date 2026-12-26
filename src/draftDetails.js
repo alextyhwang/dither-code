@@ -24,6 +24,26 @@ export function readDraftIdentity(win, doc) {
   }
 }
 
+/** The open Thread Details card for a route key ("<environment>:<thread>"), or null. */
+export function findDetailsCard(doc, routeKey) {
+  return [...doc.querySelectorAll(T3_SELECTORS.threadDetailsCard)].find((card) => {
+    if (card.closest('[hidden], [aria-hidden="true"], [data-state="closed"], [data-closed]')) return false;
+    const focusKey = card.closest("[data-workspace-focus-key]")?.getAttribute("data-workspace-focus-key");
+    return !focusKey || focusKey === `details:${routeKey}`;
+  }) ?? null;
+}
+
+/** Where t3+ appends widgets inside a details card: the scroll area's content. */
+export function detailsContentHost(card) {
+  const viewport = card?.querySelector('[data-slot="scroll-area-viewport"], [data-radix-scroll-area-viewport]');
+  const measured = viewport?.firstElementChild;
+  if (measured) return measured;
+  // Older T3 builds may omit the viewport hook: use the card's inner wrapper.
+  // Task visibility must not depend on Usage limits being enabled.
+  const first = card?.firstElementChild;
+  return first?.firstElementChild ?? first ?? null;
+}
+
 const draftKey = (draft) => `${draft.environmentId}:${draft.projectId}:${draft.threadId}:${draft.draftKey}`;
 
 /**
@@ -51,25 +71,8 @@ export function createDraftDetails({ win, doc, schedule, now, feeds, assistant, 
   };
   const currentAssistant = () => currentDraft() ?? savedAssistant?.() ?? null;
 
-  function activeCard(draft) {
-    if (!draft) return null;
-    const routeKey = `${draft.environmentId}:${draft.threadId}`;
-    return [...doc.querySelectorAll(T3_SELECTORS.threadDetailsCard)].find((card) => {
-      if (card.closest('[hidden], [aria-hidden="true"], [data-state="closed"], [data-closed]')) return false;
-      const focusKey = card.closest("[data-workspace-focus-key]")?.getAttribute("data-workspace-focus-key");
-      return !focusKey || focusKey === `details:${routeKey}`;
-    }) ?? null;
-  }
-
-  function contentHost(card) {
-    const viewport = card?.querySelector('[data-slot="scroll-area-viewport"], [data-radix-scroll-area-viewport]');
-    const measured = viewport?.firstElementChild;
-    if (measured) return measured;
-    // Older T3 builds may omit the viewport hook: use the card's inner wrapper.
-    // Task visibility must not depend on Usage limits being enabled.
-    const first = card?.firstElementChild;
-    return first?.firstElementChild ?? first ?? null;
-  }
+  const activeCard = (draft) => (draft ? findDetailsCard(doc, `${draft.environmentId}:${draft.threadId}`) : null);
+  const contentHost = detailsContentHost;
 
   /** Same draft, same card and host: a late response may still paint. */
   const stillShowing = (key, card, host) => () => {

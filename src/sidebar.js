@@ -102,6 +102,49 @@ export function scanSidebar(inner) {
 }
 
 /**
+ * The selectable rows in the sidebar as the user sees them.
+ *
+ * T3 keeps its rows in native DOM order while t3+ uses flex `order` for the Assistant,
+ * Routines and later shelves. Native settle navigation
+ * follows the former. This snapshot follows the latter and filters out rows
+ * hidden by a profile or a folded section. It deliberately returns stable
+ * keys only, so callers can open the target through T3's normal row handler.
+ *
+ * @returns {Array<{ key: string, kind: "home" | "thread", element: Element }>}
+ */
+export function renderedSidebarSequence(inner) {
+  const list = inner?.querySelector(T3_SELECTORS.threadList);
+  if (!list) return [];
+  const hidden = (el) => Boolean(el?.closest?.("[hidden], [data-t3plus-filtered]"));
+  const orderOf = (el) => {
+    const value = el.style.getPropertyValue("--t3plus-group-order") || el.style.order;
+    const order = Number(value);
+    return Number.isFinite(order) ? order : 0;
+  };
+  const entries = [];
+  [...list.children]
+    .map((el, index) => ({ el, index }))
+    .sort((a, b) => orderOf(a.el) - orderOf(b.el) || a.index - b.index)
+    .forEach(({ el }) => {
+      if (hidden(el)) return;
+      const standIn = el.getAttribute(T3PLUS.standInAttr);
+      const thread = el.getAttribute("data-thread-item");
+      const key = standIn || thread;
+      if (key) {
+        entries.push({ key, kind: el.getAttribute(T3PLUS.groupAttr) === "header" ? "home" : "thread", element: el });
+        return;
+      }
+      // Routines are tiles inside one ordered shelf rather than one <li> each.
+      for (const tile of el.querySelectorAll("[data-t3plus-routine-key]")) {
+        if (hidden(tile)) continue;
+        const tileKey = tile.getAttribute("data-t3plus-routine-key");
+        if (tileKey) entries.push({ key: tileKey, kind: "thread", element: tile });
+      }
+    });
+  return entries;
+}
+
+/**
  * T3 renders the title twice: an sr-only copy (exact text) and an aria-hidden
  * visible span with a dir attribute. Returns both (visible one may be null
  * while the row is being renamed).
@@ -116,7 +159,14 @@ function readRowTitle(row) {
   // the visible title span and row aria-label are stable fallbacks. Keeping
   // these fallbacks here lets bot detection recover instead of waiting for a
   // full remount of the sidebar.
-  const title = srOnly?.textContent?.trim() || visibleTitles[0]?.textContent?.trim() || (row.getAttribute("aria-label") ?? "").split(",")[0]?.trim() || "";
+  // Nightly (2026-12-12) gives the project name dir="ltr" too, and it comes
+  // first; the title is the span the row's aria-label ("title, project") opens with.
+  const label = (row.getAttribute("aria-label") ?? "").trim();
+  const visible = visibleTitles.find((span) => {
+    const text = span.textContent.trim();
+    return label === text || label.startsWith(`${text},`);
+  }) ?? visibleTitles[0];
+  const title = srOnly?.textContent?.trim() || visible?.textContent?.trim() || label.split(",")[0]?.trim() || "";
   let titleEl = null;
   if (title) {
     for (const span of visibleTitles) {

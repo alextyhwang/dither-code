@@ -401,12 +401,12 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
 
 .t3plus-profile-tab:hover {
   color: var(--sidebar-foreground, var(--foreground));
-  background: var(--sidebar-row-hover, var(--accent));
+  background: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
 }
 
 .t3plus-profile-tab[aria-pressed="true"] {
   color: var(--sidebar-foreground, var(--foreground));
-  background: var(--sidebar-row-active, var(--accent));
+  background: var(--contrast-sidebar-row-active, var(--sidebar-row-active, var(--accent)));
 }
 
 .t3plus-profile-label {
@@ -459,7 +459,7 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
 }
 
 .t3plus-profile-status:hover {
-  background: var(--sidebar-row-hover, var(--accent));
+  background: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
 }
 
 .t3plus-profilebar[data-empty="true"]::after {
@@ -783,7 +783,7 @@ li[data-t3plus-group="header"][data-t3plus-group-items] {
 
 .t3plus-routines-toggle:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--ring, var(--primary));
+  box-shadow: inset 0 0 0 2px var(--contrast-ring, var(--ring, var(--primary)));
 }
 
 .t3plus-routines-toggle .t3plus-icon {
@@ -812,6 +812,202 @@ li[data-t3plus-group="header"][data-t3plus-group-items] {
 .t3plus-routines-count {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+/* Routine groups (routineGroups.js), like pinned chats: each group under a
+   small name on the left, its routines as tiles (the routine's 32px face, the
+   same face as a routine row, and an 11px name) side by side, centered.
+   Only what wants the owner gets a colored badge; a quiet routine shows the
+   time to its next run in a small pill. Every size is fixed, so a status change
+   never moves the rows below, and `contain` keeps a tile's restyle and
+   layout inside it. */
+.t3plus-routine-shelf {
+  margin: 0 0.125rem;
+  contain: layout style;
+}
+
+.t3plus-routine-shelf[hidden] {
+  display: none;
+}
+
+.t3plus-routine-group + .t3plus-routine-group {
+  margin-top: 0.25rem;
+}
+
+/* The group's name, like T3's muted section text, on the left like T3's labels. */
+.t3plus-routine-group-label {
+  height: 1.25rem;
+  overflow: hidden;
+  padding: 0 0.5rem;
+  color: var(--sidebar-muted-foreground, var(--muted-foreground));
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* As many columns as the group has tiles, up to three (--t3plus-cols): a pair
+   spreads across the row, a single tile sits in the middle. */
+.t3plus-routine-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--t3plus-cols, 3), minmax(0, 1fr));
+  gap: 0.125rem;
+}
+
+/* The tile is the whole slot, what a click hits; it draws nothing itself. */
+.t3plus-routine-tile {
+  display: flex;
+  height: 4.5rem;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  color: var(--sidebar-foreground, var(--foreground));
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  contain: strict;
+}
+
+/* The pin: one 72px square in the middle of the slot, the same whether its
+   group has one, two or three routines; it holds the face and the name and
+   shows hover and the open routine. */
+.t3plus-routine-pin {
+  display: flex;
+  width: 4.5rem;
+  height: 4.5rem;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1875rem;
+  padding: 0 0.25rem;
+  border-radius: 0.375rem;
+}
+
+/* T3's own row look (SidebarThreadRow): its contrast-adjusted hover and
+   active colors (they follow Settings > Appearance > Contrast), 6px corners,
+   and in a light theme the active row's 1px inset ring. */
+.t3plus-routine-tile:hover .t3plus-routine-pin {
+  background-color: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
+}
+
+.t3plus-routine-tile[aria-current="page"] .t3plus-routine-pin {
+  background-color: var(--contrast-sidebar-row-active, var(--sidebar-row-active, var(--accent)));
+}
+
+html:not(.dark) .t3plus-standin-row[aria-current="page"]:not(:focus-visible),
+html:not(.dark) .t3plus-routine-tile[aria-current="page"]:not(:focus-visible) .t3plus-routine-pin {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--contrast-sidebar-border, var(--border)) 70%, transparent);
+}
+
+.t3plus-routine-tile:focus-visible .t3plus-routine-pin {
+  box-shadow: inset 0 0 0 2px var(--contrast-ring, var(--ring, var(--primary)));
+}
+
+.t3plus-routine-face {
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+/* The routine row's face, in place: same 32px tile, same sprite. */
+.t3plus-routine-face .t3plus-bot-avatar {
+  left: 0;
+  top: 0;
+  z-index: auto;
+  transform: none;
+}
+
+/* One badge, ringed in the sidebar's color so it reads on any face. */
+.t3plus-routine-badge {
+  position: absolute;
+  right: -0.1875rem;
+  bottom: -0.0625rem;
+  display: grid;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--sidebar, var(--background));
+  color: var(--sidebar, var(--background));
+  pointer-events: none;
+}
+
+.t3plus-routine-badge[data-kind="none"] {
+  display: none;
+}
+
+/* The time to the next run: a small pill on the face's corner. */
+.t3plus-routine-badge[data-kind="next"] {
+  right: -0.5rem;
+  bottom: -0.125rem;
+  width: auto;
+  min-width: 0.875rem;
+  height: 0.75rem;
+  padding: 0 0.1875rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 14%, var(--sidebar, var(--background)));
+  color: var(--sidebar-muted-foreground, var(--muted-foreground));
+  font-size: 0.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.75rem;
+  white-space: nowrap;
+}
+
+/* An unread result: a dot, like an unread chat. */
+.t3plus-routine-badge[data-kind="new"] {
+  top: 0;
+  right: -0.0625rem;
+  bottom: auto;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background: var(--info-foreground, var(--primary));
+}
+.t3plus-routine-badge:is([data-kind="attention"], [data-kind="question"]) {
+  background: var(--warning-foreground, #d97706);
+}
+.t3plus-routine-badge[data-kind="failed"] {
+  background: var(--destructive, #ef4444);
+}
+.t3plus-routine-badge .t3plus-icon {
+  width: 0.625rem;
+  height: 0.625rem;
+  stroke-width: 2.5;
+}
+
+/* Up to two short lines inside the square, in a fixed two-line box so every
+   face sits at the same height. */
+.t3plus-routine-tile-name {
+  display: -webkit-box;
+  width: 100%;
+  height: 1.625rem;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: color-mix(in srgb, var(--foreground) 70%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  line-height: 0.8125rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.t3plus-routine-tile:is(:hover, :focus-visible, [aria-current="page"], [data-t3plus-routine="attention"], [data-t3plus-routine="failed"], [data-t3plus-routine="new"]) .t3plus-routine-tile-name {
+  color: var(--contrast-sidebar-foreground, var(--foreground));
+}
+
+.t3plus-routine-tile[data-t3plus-routine="paused"] .t3plus-routine-tile-name {
+  color: var(--secondary-label, var(--sidebar-muted-foreground, var(--muted-foreground)));
+}
+
+.t3plus-routine-tile[data-t3plus-routine="paused"] .t3plus-bot-avatar {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 
 /* Quiet and paused routines recede so the ones that want you stand out; hover,
@@ -895,7 +1091,7 @@ li[data-t3plus-routine="paused"] .t3plus-bot-avatar {
   height: 1rem;
   padding: 0 0.3125rem;
   border-radius: 999px;
-  background: var(--sidebar-row-hover, var(--accent));
+  background: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
   color: var(--sidebar-muted-foreground, var(--muted-foreground));
   font-size: 0.6875rem;
   font-weight: 500;
@@ -973,7 +1169,7 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 }
 
 .t3plus-bot-summary-toggle:hover {
-  background: var(--sidebar-row-hover, var(--accent));
+  background: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
 }
 
 .t3plus-bot-summary-toggle:focus-visible {
@@ -1013,15 +1209,15 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 }
 
 .t3plus-standin-row:hover {
-  background-color: var(--sidebar-row-hover, var(--accent));
+  background-color: var(--contrast-sidebar-row-hover, var(--sidebar-row-hover, var(--accent)));
 }
 
 .t3plus-standin-row[aria-current="page"] {
-  background-color: var(--sidebar-row-active, var(--accent));
+  background-color: var(--contrast-sidebar-row-active, var(--sidebar-row-active, var(--accent)));
 }
 
 .t3plus-standin-row:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ring, var(--primary));
+  box-shadow: inset 0 0 0 2px var(--contrast-ring, var(--ring, var(--primary)));
 }
 
 .t3plus-standin-top {
@@ -1518,7 +1714,7 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 }
 
 .t3plus-preview-bot.is-active {
-  background: var(--sidebar-row-active, color-mix(in srgb, var(--foreground) 8%, transparent));
+  background: var(--contrast-sidebar-row-active, var(--sidebar-row-active, color-mix(in srgb, var(--foreground) 8%, transparent)));
 }
 
 .t3plus-preview-avatar {
@@ -1890,6 +2086,44 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
   display: none;
 }
 
+/* Routine groups (Settings): the names field, then each group and its routines. */
+.t3plus-routine-rules {
+  width: 14rem;
+}
+
+.t3plus-routine-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.t3plus-routine-groups[hidden] {
+  display: none;
+}
+
+.t3plus-routine-groups li {
+  display: flex;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.t3plus-routine-groups strong {
+  flex: none;
+  font-weight: 500;
+}
+
+.t3plus-routine-groups span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .t3plus-bot-editor-head {
   display: flex;
   align-items: center;
@@ -2180,6 +2414,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   min-width: 0;
   flex: 1;
   isolation: isolate;
+  touch-action: pan-y;
 }
 
 /* Dither-kit area fill (ditherChart.js): square cells on the backdrop's pixel
@@ -2305,6 +2540,23 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   pointer-events: none;
 }
 
+/* As tall as the chart, not the plot: a stretched card's plot is taller. */
+.t3plus-w-plot-labels {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4.5rem;
+  pointer-events: none;
+}
+
+/* Labels by the plot's edge hang inward (homeWidgets poolCard). */
+.t3plus-w-plot-labels > [data-edge="start"] {
+  transform: none;
+}
+
+.t3plus-w-plot-labels > [data-edge="end"] {
+  transform: translateX(-100%);
+}
+
 .t3plus-w-now-label {
   top: auto;
   bottom: calc(100% - 0.375rem);
@@ -2314,6 +2566,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
 
 /* The 5-hour limit band's label, at the foot of the band. */
 .t3plus-w-session-label {
+  top: auto;
   bottom: 0.125rem;
   color: var(--warning, #f59e0b);
   text-transform: uppercase;
@@ -2326,6 +2579,110 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   border-radius: 0.1875rem;
   background: color-mix(in srgb, var(--card, #111) 80%, transparent);
   color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+
+/* ---------- T3's Usage page (usagePage.js) ---------- */
+
+/* Limits tab: one panel per provider. Its pool graph on top (Claude, Codex),
+   and T3's own limits (Session, Weekly, ...) side by side right under it. */
+[data-t3plus-usage-page="limits"] { max-width: 76rem; padding-top: 1rem; }
+[data-t3plus-usage-page="limits"] > div { gap: 0.875rem; }
+[data-t3plus-limits-section] {
+  --t3plus-bar-color: var(--foreground);
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--foreground) 1.5%, transparent);
+}
+/* The pools come first; providers without a graph follow. */
+[data-t3plus-limits-section]:is([data-t3plus-limits-section="claude"], [data-t3plus-limits-section="codex"]) { order: -1; }
+[data-t3plus-limits-section="claude"] { --t3plus-bar-color: #d97757; }
+[data-t3plus-limits-section="codex"] { --t3plus-bar-color: #6f9cf5; }
+[data-t3plus-limits-section] > :is(:first-child, .t3plus-limits-graph) { flex: 1 0 100%; min-width: 0; }
+[data-t3plus-limits-section] > :first-child { padding: 0.625rem 0.875rem 0.5rem; }
+
+.t3plus-limits-graph {
+  padding: 0 0.875rem 0.5rem;
+  color: var(--foreground);
+  font-size: 0.75rem;
+}
+.t3plus-limits-graph .t3plus-w-pool { display: flex; min-width: 0; flex-direction: column; gap: 0.5rem; }
+.t3plus-limits-graph .t3plus-w-pool-head { flex-wrap: wrap; column-gap: 0.5rem; }
+.t3plus-limits-graph .t3plus-w-big-num { font-size: 1.75rem; line-height: 1; }
+.t3plus-limits-graph .t3plus-w-pool-status { margin-left: 0.5rem; }
+.t3plus-limits-graph :is(.t3plus-w-plot, .t3plus-w-plot-svg, .t3plus-w-dither, .t3plus-w-plot-labels) { height: 8.5rem; }
+.t3plus-limits-graph .t3plus-w-plot { flex: none; }
+
+/* T3's limit cards, as compact columns of the panel. */
+[data-t3plus-limit-card] {
+  flex: 1 1 17rem;
+  min-width: 0;
+  align-content: start;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-left: -1px;
+  padding: 0.625rem 0.875rem 0.75rem;
+  border: solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-width: 1px 0 0 1px;
+  border-radius: 0;
+}
+[data-t3plus-limit-card="hidden"] { display: none; }
+[data-t3plus-limit-card] > div:first-child {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+/* One small line: the limit's name, what is left, and the next reset. The pool's number above stays the big one. */
+[data-t3plus-limit-card] > div:first-child > span { font-size: 0.75rem; line-height: 1rem; }
+[data-t3plus-limit-card] > div:first-child > span:nth-child(2) { gap: 0.25rem; }
+[data-t3plus-limit-card] > div:first-child > span:nth-child(2) > span:first-child { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
+[data-t3plus-limit-card] > div:first-child > span:nth-child(2) > span:nth-child(2) { gap: 0.25rem; font-size: 0.6875rem; }
+[data-t3plus-limit-card] > div:first-child > span:nth-child(3) { margin-left: auto; font-size: 0.6875rem; }
+
+/* One dithered bar per account, wrapping. Each bar names its account, what is
+   left and its reset, so T3's narrow-width legend under the bars is not needed. */
+[data-t3plus-limits-section] [class*="@container/pool"] > div {
+  grid-template-columns: repeat(auto-fit, minmax(7.75rem, 1fr)) !important;
+  gap: 0.25rem;
+}
+[data-t3plus-limits-section] [class*="@container/pool"] > div > button { grid-area: auto !important; }
+[data-t3plus-limits-section] [class*="@container/pool"] > div > button:not([aria-label]) { display: none; }
+[data-t3plus-limits-section] [class*="@container/pool"] > div > button[aria-label] { height: 1.625rem; }
+[data-t3plus-limits-section] button[aria-label] > span[aria-hidden="true"] { display: none; }
+[data-t3plus-limits-section] button[aria-label] > div:last-child {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+  text-shadow: 0 0 2px var(--background), 0 0 2px var(--background);
+}
+[data-t3plus-limits-section] button[aria-label] > div:last-child > span:first-child { flex: none; text-shadow: none; }
+[data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(2) { font-weight: 500; }
+[data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(3) {
+  font-size: 0.625rem;
+  padding: 0 0.25rem;
+  background: color-mix(in srgb, var(--background) 72%, transparent);
+  text-shadow: none;
+}
+
+/* The bars in dither pixels: what is left is lit like the area under a chart
+   line, what is used is a sparse grid (instead of T3's flat fill and hatching). */
+[data-t3plus-limits-section] button[aria-label] > div:first-child > div {
+  -webkit-mask: var(--t3plus-bar-mask) 0 0 / calc(var(--t3plus-dither-cell, 2px) * 8) calc(var(--t3plus-dither-cell, 2px) * 32) repeat-x;
+  mask: var(--t3plus-bar-mask) 0 0 / calc(var(--t3plus-dither-cell, 2px) * 8) calc(var(--t3plus-dither-cell, 2px) * 32) repeat-x;
+  border-radius: 0;
+}
+[data-t3plus-limits-section] button[aria-label] > div:first-child > div:first-child > div { opacity: 0.7; }
+[data-t3plus-limits-section]:not([data-t3plus-limits-section=""]) button[aria-label] > div:first-child > div:first-child > div { background-color: var(--t3plus-bar-color) !important; }
+[data-t3plus-limits-section] button[aria-label] > div:first-child > div:nth-child(2) {
+  background: var(--t3plus-bar-color) !important;
+  -webkit-mask: var(--t3plus-bar-empty-mask) 0 0 / calc(var(--t3plus-dither-cell, 2px) * 8) calc(var(--t3plus-dither-cell, 2px) * 8);
+  mask: var(--t3plus-bar-empty-mask) 0 0 / calc(var(--t3plus-dither-cell, 2px) * 8) calc(var(--t3plus-dither-cell, 2px) * 8);
+  opacity: 0.22;
 }
 
 /* T3's chart axes: text-3xs, muted, uppercase, tabular. */
@@ -2808,6 +3165,13 @@ html[data-t3plus-title-first] [data-sidebar-row][role="button"]:not([data-t3plus
 html[data-t3plus-title-first] [data-sidebar-row][role="button"]:not([data-t3plus-bot]) > .relative.z-10:has(> :first-child > .group\/sidebar-status-slot):has(> .mt-1 > [dir]) > :is(:first-child, .mt-1) {
   display: contents !important;
 }
+/* T3 leaves rows undrawn until they scroll in, holding the height of its own
+   taller card (contain-intrinsic-size). In the short Working shelf that made
+   every row under it jump up a frame after opening, so its rows draw at once. */
+html[data-t3plus-title-first] li[data-sidebar-section="working"] {
+  content-visibility: visible;
+}
+
 /* Line 1: the title, then T3's status slot (time, or Snooze/Settle on hover). */
 html[data-t3plus-title-first] [data-sidebar-row][role="button"]:not([data-t3plus-bot]) > .relative.z-10:has(> :first-child > .group\/sidebar-status-slot):has(> .mt-1 > [dir]) > .mt-1 > [dir] {
   grid-area: 1 / 1 / 2 / 5;
@@ -3753,6 +4117,11 @@ section[data-t3plus-usage-hidden] {
 .t3plus-details-pool .t3plus-w::before, .t3plus-details-pool .t3plus-w::after { display: none; }
 .t3plus-details-pool .t3plus-w {
   padding-bottom: 0.375rem;
+}
+/* No usage section in T3's details (some providers): the pool is its own last section. */
+.t3plus-details-pool[data-standalone] {
+  padding-top: 0.375rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
 
 /* ---------- Screenshot mode ----------

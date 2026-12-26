@@ -2,12 +2,15 @@ import { SIDEBAR_ROW_PREFIX, STORAGE_KEYS, T3PLUS } from "./config.js";
 import { projectMatches, profileIncludesProject } from "./sidebar.js";
 import { createKeyStore, subscribeKey } from "./storage.js";
 
-// Which profile a T3 project belongs to, chosen in t3+ (a project folder's
-// right-click menu, or Settings > t3+ > Project profiles). t3plus.json stays
-// the base: a choice made here moves that one project into the chosen profile
-// and out of the others, on top of the server file. Choices are kept in
-// chrome.storage.local, mirrored to Chrome Sync (backup.js), keyed by the
-// project key T3 writes on its folder row (data-sidebar-row="folder:<key>").
+// Which profile a T3 project belongs to, chosen in t3+ (the right-click menu
+// of a project folder or of any thread row, or Settings > t3+ > Project
+// profiles). t3plus.json stays the base: a choice made here moves that one
+// project into the chosen profile and out of the others, on top of the server
+// file. Choices are kept in chrome.storage.local, mirrored to Chrome Sync
+// (backup.js), keyed by the project key T3 writes on its folder row
+// (data-sidebar-row="folder:<key>") or, in T3's flat sidebar, the project name
+// at the end of a thread row's aria-label (sidebar.js scanSidebar projectKey).
+// Profiles match either form by its last path segment (sidebar.js projectMatches).
 
 const MAX_ASSIGNMENTS = 200;
 const MAX_KNOWN = 200;
@@ -92,7 +95,7 @@ export function folderLabel(row, key) {
   return text || key.replaceAll("\\", "/").split("/").filter(Boolean).at(-1) || key;
 }
 
-const FOLDER_ROW = `[data-sidebar-row^="${SIDEBAR_ROW_PREFIX.folder}"]`;
+const SIDEBAR_ROW = "[data-sidebar-row]";
 /** T3's web context menu (a plain DOM menu appended to <body>), top level only. */
 const T3_MENU = '[data-context-menu="true"][data-level="0"][role="menu"]';
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -110,16 +113,25 @@ function checkIcon(doc) {
 }
 
 /**
- * Adds a "Profile" group to T3's right-click menu on a project folder: one
- * item per profile, checked where the project is now. Choosing one calls
- * onChoose(projectKey, profileId) and closes T3's menu (Escape, as T3 does).
- * T3 builds the menu right after the contextmenu event (or the ContextMenu
- * key) on the folder row; only that menu, opened within a moment, is changed.
+ * Adds a "Profile" group to T3's right-click menu on a project folder or on a
+ * thread row (the thread's project, for T3's flat sidebar, which has no
+ * folders): one item per profile, checked where the project is now. On a
+ * thread the header names the project ("Profile · config-repo"), since the
+ * choice moves every thread of it. Choosing one calls onChoose(projectKey,
+ * profileId) and closes T3's menu (Escape, as T3 does). T3 builds the menu
+ * right after the contextmenu event (or the ContextMenu key) on the row; only
+ * that menu, opened within a moment, is changed. Bot rows, shelf headers and
+ * threads without a project get nothing. Nothing runs until a right-click.
  *
- * deps: { doc, win, choices(projectKey) -> [{ id, label, checked }], onChoose(projectKey, profileId) }
+ * deps: {
+ *   doc, win,
+ *   threadProject(rowKey) -> { key, label } | null,  the project of a thread row
+ *   choices(projectKey) -> [{ id, label, checked }],
+ *   onChoose(projectKey, profileId),
+ * }
  * @returns {{ stop(): void }}
  */
-export function createFolderProfileMenu({ doc, win, choices, onChoose }) {
+export function createProjectProfileMenu({ doc, win, threadProject = () => null, choices, onChoose }) {
   let pending = null;
   let observer = null;
   let timer = null;
@@ -133,7 +145,7 @@ export function createFolderProfileMenu({ doc, win, choices, onChoose }) {
   };
 
   const inject = (menu) => {
-    const key = pending;
+    const { key, label: projectName } = pending;
     disarm();
     const list = menu.firstElementChild;
     if (!list || list.querySelector(`[${T3PLUS.ownedAttr}]`)) return;
@@ -149,7 +161,8 @@ export function createFolderProfileMenu({ doc, win, choices, onChoose }) {
     separator.setAttribute("role", "separator");
     const header = owned(doc.createElement("div"));
     header.className = "px-2 py-1.5 font-medium text-muted-foreground text-xs";
-    header.textContent = "Profile";
+    header.className += " truncate";
+    header.textContent = projectName ? `Profile · ${projectName}` : "Profile";
     list.append(separator, header);
     for (const option of options) {
       const item = owned(doc.createElement("button"));
@@ -207,9 +220,9 @@ export function createFolderProfileMenu({ doc, win, choices, onChoose }) {
     }
   };
 
-  const arm = (key) => {
+  const arm = (project) => {
     disarm();
-    pending = key;
+    pending = project;
     const body = doc.body;
     if (!body) return;
     observer = new win.MutationObserver((records) => {
@@ -223,18 +236,24 @@ export function createFolderProfileMenu({ doc, win, choices, onChoose }) {
     timer = win.setTimeout(disarm, 1500);
   };
 
-  const folderKeyFrom = (target) => {
-    const row = target?.closest?.(FOLDER_ROW);
-    return row ? row.getAttribute("data-sidebar-row").slice(SIDEBAR_ROW_PREFIX.folder.length) : null;
+  /** { key, label } for a folder row (label null: the folder shows its name) or a thread row; else null. */
+  const projectFrom = (target) => {
+    const row = target?.closest?.(SIDEBAR_ROW);
+    if (!row) return null;
+    const id = row.getAttribute("data-sidebar-row") ?? "";
+    if (id.startsWith(SIDEBAR_ROW_PREFIX.folder)) return { key: id.slice(SIDEBAR_ROW_PREFIX.folder.length), label: null };
+    if (id.startsWith(SIDEBAR_ROW_PREFIX.shelf) || row.hasAttribute(T3PLUS.botAttr)) return null;
+    const project = threadProject(id);
+    return project?.key ? { key: project.key, label: project.label || project.key } : null;
   };
   const onContextMenu = (event) => {
-    const key = folderKeyFrom(event.target);
-    if (key) arm(key);
+    const project = projectFrom(event.target);
+    if (project) arm(project);
   };
   const onKeyDown = (event) => {
     if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-    const key = folderKeyFrom(doc.activeElement);
-    if (key) arm(key);
+    const project = projectFrom(doc.activeElement);
+    if (project) arm(project);
   };
   doc.addEventListener("contextmenu", onContextMenu, true);
   doc.addEventListener("keydown", onKeyDown, true);
