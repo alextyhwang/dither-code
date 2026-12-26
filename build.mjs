@@ -1,8 +1,10 @@
 // Builds the unpacked extension into dist/.
 //   node build.mjs           one build
 //   node build.mjs --watch   rebuild on change (reload the extension in chrome://extensions after)
-import { cp, mkdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+//   node build.mjs --desktop the files for T3's desktop app, into dist-desktop/ (docs/desktop.md)
+import { createHash } from "node:crypto";
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
 
@@ -28,6 +30,44 @@ const options = {
   legalComments: "none",
   logLevel: "info",
 };
+
+// The desktop build is a folder anyone with Node can use without this repo:
+// stamp.mjs, its guide, and t3plus/ (the same content script and styles, with
+// src/desktop/chrome.js in place of the extension APIs). t3plus/files.json lists
+// every file's SHA-256; stamp.mjs refuses a folder that does not match it.
+async function buildDesktop() {
+  const out = join(root, "dist-desktop");
+  const payload = join(out, "t3plus");
+  const { version } = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
+  await rm(out, { recursive: true, force: true });
+  await mkdir(payload, { recursive: true });
+  await esbuild.build({
+    ...options,
+    entryPoints: { content: options.entryPoints.content },
+    outdir: payload,
+    inject: [join(root, "src/desktop/chrome.js")],
+    define: { __T3PLUS_VERSION__: JSON.stringify(version) },
+  });
+  await cp(join(root, "src/styles/content.css"), join(payload, "content.css"));
+  await cp(join(root, "assets"), join(payload, "assets"), { recursive: true });
+  const files = {};
+  for (const entry of await readdir(payload, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    files[relative(payload, path).split(sep).join("/")] = createHash("sha256").update(await readFile(path)).digest("hex");
+  }
+  const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+  await writeFile(join(payload, "files.json"), `${JSON.stringify({ name: "t3plus", version, files: sorted }, null, 2)}\n`);
+  await cp(join(root, "tools/desktop/stamp.mjs"), join(out, "stamp.mjs"));
+  await cp(join(root, "docs/desktop.md"), join(out, "README.md"));
+  await cp(join(root, "LICENSE"), join(out, "LICENSE"));
+  console.log(`t3+: built ${out}`);
+}
+
+if (process.argv.includes("--desktop")) {
+  await buildDesktop();
+  process.exit(0);
+}
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });

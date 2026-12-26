@@ -1,12 +1,13 @@
 {
   "name": "t3plus",
-  "version": "0.28.17",
+  "version": "0.29.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "t3+: a Chrome extension that adds a glow, glass composer, usage widgets, bots, profiles and a screenshot mode to the T3 Code web app",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "build:desktop": "node build.mjs --desktop",
     "dev": "node build.mjs --watch",
     "test": "node --import ./test/support/register.mjs --test \"test/*.test.js\"",
     "verify": "npm run build && npm test",

@@ -1,6 +1,7 @@
 import { T3_DRAFTS_STORAGE_KEY, T3_SELECTORS } from "./config.js";
 import { readDraftIdentity } from "./draftDetails.js";
 import { setText, syncAttr } from "./dom.js";
+import { routePath, routeUrl } from "./route.js";
 
 // The Assistant's home: T3's new-thread draft of the Assistant's project
 // (docs/assistant-group.md). The Assistant row in the sidebar opens it, and
@@ -43,12 +44,12 @@ export function findProjectDraft(storage, { projectId, environmentId = null }) {
  * index reads as "forward".
  */
 export function routerNavigate(win, path) {
-  if (win.location.pathname === path) return;
+  if (routePath(win) === path) return;
   const current = win.history.state && typeof win.history.state === "object" ? win.history.state : {};
   const index = Number(current.__TSR_index);
   const entryKey = Math.random().toString(36).slice(2, 10);
   const next = { ...current, key: entryKey, __TSR_key: entryKey, __TSR_index: Number.isFinite(index) ? index + 1 : 1 };
-  win.history.pushState(next, "", path);
+  win.history.pushState(next, "", routeUrl(win, path));
   win.dispatchEvent(new win.PopStateEvent("popstate", { state: next }));
 }
 

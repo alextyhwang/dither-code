@@ -94,3 +94,18 @@ test("an interrupted draft is resumed, but a failed upload never publishes it", 
   } finally { await f.clean(); }
 });
 
+test("every ZIP is uploaded before the release is published", async () => {
+  const f = await fixture();
+  try {
+    const path = join(f.cwd, "fixture.zip");
+    await writeFile(path, "zip bytes");
+    const calls = [];
+    await publishRelease({ cwd: f.cwd, repository: "example/extension", token: "fixture-token", target: "a".repeat(40), log() {},
+      pack: async () => ({ name: "extension.zip", path, notes: "Notes", extras: [{ name: "desktop.zip", path }] }),
+      fetchImpl: async (url, { method = "GET" }) => {
+        calls.push(`${method} ${new URL(url).search}`);
+        return { status: calls.length === 1 ? 404 : 200, ok: calls.length > 1, json: async () => ({ id: 5, draft: true }) };
+      } });
+    assert.deepEqual(calls, ["GET ", "POST ", "POST ?name=extension.zip", "POST ?name=desktop.zip", "PATCH "]);
+  } finally { await f.clean(); }
+});

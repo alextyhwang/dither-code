@@ -4,6 +4,23 @@ Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
 ## Unreleased
 
+## 0.29.0 (2026-12-26)
+
+**T3 Code desktop app (experimental).** `stamp.mjs` makes a copy of your installed app's
+interface with t3+ added, for the app's **View > Use Custom Frontend**. It works with macOS
+and Windows apps, never changes the installed app, and one menu item undoes it. Feeds, Tasks
+and Calendar still need the browser extension. A custom frontend has the app's full access,
+so read [docs/desktop.md](docs/desktop.md) first. Signed-in use on a Mac is not tested yet.
+
+**Screenshot mode covers the sidebar again.** T3 had changed its sidebar rows, so thread,
+project, group and machine names there stayed real while the mode was on. If you shared a
+picture taken recently, check it. Sidebar rows are now covered by default: any text t3+ does
+not know to be harmless gets a stand-in, so the next change in T3 can't show a name.
+Branches in thread details are covered too.
+
+- The account icons on the Limits page are sharp.
+- New pictures and a shorter tour in the README.
+
 ## 0.28.17 (2026-12-26)
 
 Everything since 0.24.4 in one release.

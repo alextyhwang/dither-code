@@ -105,3 +105,49 @@ test("screenshot mode covers sidebar, breadcrumb and messages, and restores ever
   assert.ok(!row.querySelector("img").hasAttribute("data-t3plus-demo-badge"));
   app.stop();
 });
+
+// T3's rows on 2026-12-26: titles without aria-hidden, thread groups, and their
+// one-line outline rows without the card's body wrapper.
+const monogram = '<span aria-hidden="true" data-slot="project-monogram"><svg><text>P</text><text>Q</text></svg></span>';
+const actions = '<span><button type="button" aria-label="Snooze thread"><svg></svg></button><button type="button" aria-label="Settle thread">Settle</button></span>';
+const CURRENT_ROWS = `
+  <li><button type="button" data-sidebar-row="group:active:g1" aria-expanded="true"><svg></svg><span dir="ltr">Private Group</span><span>10</span></button><span><button type="button" aria-label="Group actions for Private Group"></button></span></li>
+  <li data-thread-item="env1:n1"><div role="button" data-sidebar-row="env1:n1" data-sidebar-parent="group:active:g1" aria-label="Private launch: the plan, and more, Private Project">
+    <div class="flex h-6">${monogram}<span dir="ltr">Private launch: the plan, and more</span><span>${actions}</span></div>
+    <div class="mt-0.5 flex"><span class="flex"><svg></svg><span dir="ltr">private-machine</span></span></div></div></li>
+  <li data-thread-item="env1:n2"><div role="button" data-sidebar-row="env1:n2" aria-label="Private photos, private-owner/private-repo">
+    <div class="relative z-10"><div class="flex h-5"><div>${monogram}<span dir="ltr">private-owner/private-repo</span></div><span class="group/sidebar-status-slot"><span>Working</span><span>2h</span>${actions}</span></div>
+    <div class="mt-1 flex"><span dir="ltr">Private photos</span></div>
+    <div class="mt-0.5 flex"><span class="flex"><svg></svg><span dir="ltr">private-machine</span></span><span class="flex"><span>private/branch</span></span></div></div></div></li>
+  <li data-thread-item="env1:n3"><div role="button" data-sidebar-row="env1:n3" aria-label="Private notes, Private Project"><section><em>Private notes</em><b>something private T3 adds later</b></section></div></li>`;
+
+test("screenshot mode covers every text in T3's current rows, known or not, and keeps T3's own words", async () => {
+  const storage = createFakeChromeStorage();
+  await storage.area.set({ [STORAGE_KEYS.settings]: { demo: { enabled: true } } });
+  const dom = createDom("/env1/n1", sidebarHtml().replace("</ul>", `${CURRENT_ROWS}</ul>`) + `<div data-thread-details-card><section aria-label="Version control"><button aria-label="Branch: private-branch-name"><span>private-branch-name</span></button><p>Changes</p><p>vs main</p></section></div>`);
+  const doc = dom.window.document;
+  const { app } = createApp(dom, storage);
+  try {
+    await app.start();
+    app.watcher.flush();
+    const rows = ["group:active:g1", "env1:n1", "env1:n2", "env1:n3"].map((key) => doc.querySelector(`[data-sidebar-row="${key}"]`));
+    for (const row of rows) assert.doesNotMatch(row.textContent, /private/i, row.outerHTML);
+    assert.match(rows[0].textContent, /10$/, "counts stay");
+    for (const word of ["Working", "2h", "Settle"]) assert.ok(rows[2].textContent.includes(word), `${word} stays`);
+    const machine = (row) => row.querySelector(".mt-0\\.5 [dir]").textContent;
+    assert.equal(machine(rows[1]), machine(rows[2]), "one machine, one stand-in");
+    assert.match(rows[1].querySelector("svg").textContent, /^[A-Z]{1,2}$/, "the stand-in's initials, once");
+    const details = doc.querySelector("[data-thread-details-card]");
+    assert.doesNotMatch(details.textContent, /private/i);
+    assert.match(details.textContent, /Changes.*main/, "T3's words and plain branches stay");
+    app.actions.setDemo(false);
+    await settle();
+    app.watcher.flush();
+    assert.match(rows[1].textContent, /Private launch: the plan, and more/);
+    assert.equal(rows[2].querySelector("svg").textContent, "PQ");
+    assert.match(details.textContent, /private-branch-name/);
+  } finally {
+    app.stop();
+    dom.window.close();
+  }
+});

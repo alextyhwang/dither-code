@@ -1,4 +1,5 @@
 import { T3_DRAFTS_STORAGE_KEY, T3_SELECTORS, T3PLUS } from "./config.js";
+import { routePath } from "./route.js";
 import { createCalendarCard } from "./calendarWidgets.js";
 import { createTasksPanel } from "./taskWidgets.js";
 
@@ -12,7 +13,7 @@ export const DRAFT_DETAILS_ATTRIBUTES = Object.freeze(["hidden", "aria-hidden", 
  * draft's exact identity, never the last-used project or a project label.
  * No composer content is retained, copied, or written by this integration. */
 export function readDraftIdentity(win, doc) {
-  const match = /^\/draft\/([^/]+)\/?$/.exec(win.location.pathname);
+  const match = /^\/draft\/([^/]+)\/?$/.exec(routePath(win));
   if (!match || !doc.querySelector(T3_SELECTORS.draftProjectTrigger)) return null;
   try {
     const key = decodeURIComponent(match[1]);

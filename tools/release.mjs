@@ -1,4 +1,5 @@
-// Packages dist/ as the release ZIP and publishes it as a GitHub release.
+// Packages dist/ as the release ZIP and dist-desktop/ as a second one, and
+// publishes both as a GitHub release.
 import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -27,13 +28,17 @@ export function releaseNotes(info) {
 ### Install
 
 Unzip the download into your extension folder, reload t3+ in chrome://extensions (Developer mode), then refresh https://app.t3.codes.
+
+For the T3 Code desktop app (experimental), use the t3plus-desktop ZIP and the README inside it.
 `;
 }
 
 export async function packageRelease({ cwd = root, info } = {}) {
   info ??= await releaseInfo(cwd);
-  const built = spawnSync(process.execPath, ["build.mjs"], { cwd, stdio: "inherit" });
-  if (built.status !== 0) throw new Error("Release build failed.");
+  for (const args of [["build.mjs"], ["build.mjs", "--desktop"]]) {
+    const built = spawnSync(process.execPath, args, { cwd, stdio: "inherit" });
+    if (built.status !== 0) throw new Error("Release build failed.");
+  }
   const manifest = JSON.parse(await readFile(join(cwd, "dist", "manifest.json"), "utf8"));
   if (manifest.version !== info.version) throw new Error("Built manifest has the wrong version.");
   const directory = join(cwd, "release");
@@ -41,12 +46,16 @@ export async function packageRelease({ cwd = root, info } = {}) {
   const name = `t3plus-${info.tag}.zip`;
   const path = join(directory, name);
   await writeZip(join(cwd, "dist"), `t3plus-${info.tag}`, path);
+  // t3+'s own files and the script only: T3's client is copied on the user's computer.
+  const desktopName = `t3plus-desktop-${info.tag}.zip`;
+  const desktop = { name: desktopName, path: join(directory, desktopName) };
+  await writeZip(join(cwd, "dist-desktop"), `t3plus-desktop-${info.tag}`, desktop.path);
   const notes = releaseNotes(info);
   await writeFile(join(directory, "notes.md"), notes);
-  return { name, path, notes };
+  return { name, path, notes, extras: [desktop] };
 }
 
-/** A draft is published only after its ZIP is uploaded; reruns resume drafts. */
+/** A draft is published only after its ZIPs are uploaded; reruns resume drafts. */
 export async function publishRelease({ cwd = root, repository = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN,
   target = process.env.GITHUB_SHA, fetchImpl = fetch, pack = packageRelease, log = console.log } = {}) {
   const info = await releaseInfo(cwd);
@@ -73,12 +82,14 @@ export async function publishRelease({ cwd = root, repository = process.env.GITH
     release = await request(endpoint, { method: "POST", ...json({ tag_name: info.tag, target_commitish: target, name: `t3+ ${info.version}`, body: artifact.notes, draft: true }) });
   }
   if (!Number.isSafeInteger(release.id)) throw new Error("GitHub returned an invalid release ID.");
-  for (const asset of release.assets ?? []) {
-    if (asset.name === artifact.name) await request(`${endpoint}/assets/${asset.id}`, { method: "DELETE" });
+  for (const { name, path } of [artifact, ...(artifact.extras ?? [])]) {
+    for (const asset of release.assets ?? []) {
+      if (asset.name === name) await request(`${endpoint}/assets/${asset.id}`, { method: "DELETE" });
+    }
+    await request(`https://uploads.github.com/repos/${repository}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`, {
+      method: "POST", headers: { "Content-Type": "application/zip" }, body: await readFile(path),
+    });
   }
-  await request(`https://uploads.github.com/repos/${repository}/releases/${release.id}/assets?name=${encodeURIComponent(artifact.name)}`, {
-    method: "POST", headers: { "Content-Type": "application/zip" }, body: await readFile(artifact.path),
-  });
   release = await request(`${endpoint}/${release.id}`, { method: "PATCH", ...json({ draft: false, make_latest: "true" }) });
   log(`Released ${info.tag}: ${release.html_url}`);
   return { skipped: false, url: release.html_url };
@@ -87,7 +98,10 @@ export async function publishRelease({ cwd = root, repository = process.env.GITH
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     if (process.argv.includes("--publish")) await publishRelease();
-    else console.log((await packageRelease()).path);
+    else {
+      const { path, extras } = await packageRelease();
+      for (const file of [path, ...extras.map((extra) => extra.path)]) console.log(file);
+    }
   } catch (error) {
     // Do not print HTTP responses, headers, feed URLs, or subprocess environments.
     console.error(error.message);
