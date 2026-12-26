@@ -1,11 +1,10 @@
 /**
  * The command that installs, updates and (with " remove" after it) removes t3+ in
- * T3's desktop app. npx gets tools/npx/ from the repository's `npx` branch, for
- * which it needs Git; AGENTS.md says how that branch is updated.
+ * T3's desktop app: the `t3plus` package on npm, from tools/npx/.
  */
-export const INSTALL_COMMAND = "npx github:alextyhwang/t3plus#npx";
+export const INSTALL_COMMAND = "npx t3plus";
 
-// The same without npx and Git: installs, updates and (with " remove" after it) removes
+// The same without npx: installs, updates and (with " remove" after it) removes
 // t3+ in T3's desktop app. It runs unchanged in zsh, bash, PowerShell and cmd, so
 // it has no ! $ % ` or inner double quote. test/install.test.js runs it.
 const INSTALLER = "https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs";
