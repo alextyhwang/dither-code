@@ -2,6 +2,10 @@
 
 Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
+## 0.30.2 (2026-12-26)
+
+- **`npx t3plus` installs t3+ in the desktop app.** No Git needed. The earlier commands still work.
+
 ## 0.30.1 (2026-12-26)
 
 - **A much shorter command for the desktop app:** `npx github:alextyhwang/t3plus#npx`. It needs Git; the

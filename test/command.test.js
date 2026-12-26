@@ -58,7 +58,7 @@ const run = ([, shell], command) => new Promise((done, fail) => {
 });
 
 test("the command has nothing any of the shells would change", () => {
-  assert.match(INSTALL_COMMAND, /^npx github:alextyhwang\/t3plus#npx$/);
+  assert.match(INSTALL_COMMAND, /^npx t3plus$/);
   assert.match(installCommand(), /^node -e "[^"!$%`\\\n^]+"$/);
   assert.ok(installCommand().includes("https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs"));
 });

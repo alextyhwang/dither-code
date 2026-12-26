@@ -75,11 +75,11 @@ icon opens it.
 
 ### T3 Code desktop app (experimental)
 
-With T3 Code for macOS or Windows, [Node](https://nodejs.org) 20 or newer and
-[Git](https://git-scm.com), paste this in Terminal, PowerShell or Command Prompt:
+With T3 Code for macOS or Windows and [Node](https://nodejs.org) 20 or newer, paste this in
+Terminal, PowerShell or Command Prompt:
 
 ```sh
-npx github:alextyhwang/t3plus#npx
+npx t3plus
 ```
 
 It makes a copy of your app's interface with t3+ added, explains the access t3+ gets, and asks

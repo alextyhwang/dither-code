@@ -13,8 +13,10 @@
   keep it out of commits, logs and output.
 - Read and change T3's route only through `src/route.js`: the desktop app keeps it in the
   hash. `src/desktop/` and `tools/desktop/` make the desktop build
-  (`docs/desktop.md`). `tools/npx/` is what `npx github:alextyhwang/t3plus#npx` runs, from the
-  `npx` branch: after changing it, push `git commit-tree HEAD:tools/npx -m "npx launcher"` there; T3's own client files and logos never go in the repo or a release.
+  (`docs/desktop.md`). `tools/npx/` is the `t3plus` package on npm (`npx t3plus`). It
+  only downloads the latest release's `install.mjs`, so releases do not need an npm publish; a
+  change to it does, with a new version there. The older `npx github:alextyhwang/t3plus#npx` runs
+  the same files from the `npx` branch. T3's own client files and logos never go in the repo or a release.
 - Read-only toward T3: no private RPC (the desktop build only reads
   `desktopBridge.getUpdateState()` for the app's version), no writes to T3, no DOM moves of React-owned
   rows. Feature notes are in `docs/`.
