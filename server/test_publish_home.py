@@ -3,6 +3,33 @@ from unittest.mock import patch
 server=pathlib.Path(__file__).resolve().parent
 sys.path.insert(0,str(server))
 import publish_home as publisher
+
+
+class SpendHistoryTest(unittest.TestCase):
+    def test_corrected_counts_override_legacy_without_losing_unavailable_providers(self):
+        day = "2026-12-19"
+        summary = {"buckets": [{"day": day, "providerInstanceId": "active", "costUsd": 1.5,
+                                "totals": {"uncachedInputTokens": 10, "cachedInputTokens": 20,
+                                           "cacheCreationTokens": 30, "outputTokens": 40,
+                                           "reasoningTokens": 15}}]}
+        observed = publisher.spend(summary)
+        self.assertEqual(observed, {day: {"active": [1.5, 100]}})
+
+        with tempfile.TemporaryDirectory() as folder:
+            legacy = pathlib.Path(folder) / "usage-history.json"
+            corrected = legacy.with_name("usage-history-processed-v1.json")
+            original = json.dumps({day: {"active": [2, 115], "retired": [1, 70]}})
+            legacy.write_text(original, encoding="utf-8")
+            with (patch.object(publisher, "LEGACY_SPEND_HISTORY", legacy),
+                  patch.object(publisher, "SPEND_HISTORY", corrected)):
+                expected = {day: {"active": [2, 100], "retired": [1, 70]}}
+                self.assertEqual(publisher.merge_spend_history(observed), expected)
+                self.assertEqual(publisher.merge_spend_history({day: {"active": [1, 50]}}), expected)
+                self.assertEqual(publisher.merge_spend_history({}), expected)
+            self.assertEqual(legacy.read_text(encoding="utf-8"), original)
+            self.assertEqual(json.loads(corrected.read_text(encoding="utf-8")), observed)
+
+
 class RestartHistoryTest(unittest.TestCase):
     def test_interrupted_save_keeps_previous_usage_after_restart(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -75,7 +102,7 @@ class RecoveredHistoryTest(unittest.TestCase):
         history = [{"t": "2026-11-12T21:04:29+00:00", "claudePool": [273, 600]}]
         # Today the same instance id refers to Pro; the original aggregate
         # must retain the Max+Pro capacity it had when it was observed.
-        accounts = [{"id": "claude_xello2", "plan": "Claude Pro"}]
+        accounts = [{"id": "claude_jordan", "plan": "Claude Pro"}]
         self.assertEqual(publisher.claude_series(history, accounts), [[1794517469, 273, 600]])
 
     def test_restored_records_survive_the_next_publisher_invocation(self):
@@ -91,6 +118,56 @@ class RecoveredHistoryTest(unittest.TestCase):
         for invalid in ([999, 600], [-1, 600], [1, 0], [True, 600], [1], [1, float('inf')]):
             with self.subTest(pool=invalid):
                 self.assertEqual(publisher.claude_series([{"t": "2026-11-17T12:00:00+00:00", "claudePool": invalid}], []), [])
+
+class GatewaySourceTest(unittest.TestCase):
+    def test_gateway_claude_accounts_join_the_claude_pool_not_codex(self):
+        win=lambda used:{"kind":"weekly","windowDurationMins":10080,"usedPercent":used}
+        sources=[{"id":"codex_gateway","label":"Gateway accounts","accounts":[
+            {"id":"a1","driver":"codex","email":"Riley","plan":"ChatGPT Plus","usageLimits":{"windows":[win(30)]}},
+            {"id":"claude-someone@example.com.json","driver":"claudeAgent","email":"someone@example.com","plan":"Claude Subscription","usageLimits":{"windows":[win(16)]}},
+            {"id":"g1","driver":"gemini","email":"Gem","usageLimits":{"windows":[win(5)]}}]}]
+        providers=[{"driver":"claudeAgent","instanceId":"claude_casey","displayName":"Casey","auth":{"type":"Claude Max"},"usageLimits":{"windows":[win(95)]}}]
+        lim=publisher.limits(providers,sources)
+        self.assertEqual([a["label"] for a in lim["codex"]["accounts"]],["Riley"])
+        self.assertTrue(lim["codex"]["accounts"][0]["id"].startswith("gateway-codex-"))
+        self.assertEqual([c["label"] for c in lim["claude"]],["Casey","Gateway 1"])
+        gateway=lim["claude"][1]
+        self.assertTrue(gateway["id"].startswith("gateway-claude-"))
+        self.assertNotIn("example.com",json.dumps(lim))
+        # Max ($100) is 5x, the gateway's Pro account 1x: 600% here.
+        self.assertEqual(sum(publisher.claude_weight(c["plan"]) for c in lim["claude"])*100,600)
+
+    def test_gateway_account_continues_a_native_profile(self):
+        # 2026-12-17: Casey moved from a native profile into the gateway. config.local.json maps the
+        # gateway email to the old id, label and plan, so his limit history and Max weight carry on.
+        win=lambda used:{"kind":"weekly","windowDurationMins":10080,"usedPercent":used}
+        sources=[{"id":"codex_gateway","accounts":[
+            {"id":"claude-added-1.json","driver":"claudeAgent","email":"Casey@Example.com","plan":"Claude Subscription","usageLimits":{"windows":[win(40)]}},
+            {"id":"claude-added-2.json","driver":"claudeAgent","email":"other@example.com","plan":"Claude Subscription","usageLimits":{"windows":[win(10)]}}]}]
+        local={"claudeGatewayAccounts":{"casey@example.com":{"id":"claude_casey","label":"Casey","plan":"Claude Max"}}}
+        with patch.dict(publisher.feedconfig.LOCAL, local, clear=False):
+            lim=publisher.limits([],sources)
+        self.assertEqual([(c["id"],c["label"],c["plan"]) for c in lim["claude"]][0],("claude_casey","Casey","Claude Max"))
+        self.assertTrue(lim["claude"][1]["id"].startswith("gateway-claude-"))
+        self.assertNotIn("example.com",json.dumps(lim).lower())
+        self.assertEqual(sum(publisher.claude_weight(c["plan"]) for c in lim["claude"])*100,600)
+
+    def test_removed_accounts_keep_their_weight_in_the_series(self):
+        history=[{"t":"2026-12-10T12:00:00+00:00","claudeWeekUsed":{"claudeAgent":50,"claude_casey":20}},
+                 {"t":"2026-12-17T12:00:00+00:00","claudeWeekUsed":{"claude_casey":40,"gateway-claude-x":10}}]
+        current=[{"id":"claude_casey","plan":"Claude Max"},{"id":"gateway-claude-x","plan":"Claude Subscription"}]
+        with tempfile.TemporaryDirectory() as folder, patch.object(publisher,'CLAUDE_PLANS',pathlib.Path(folder)/'claude-plans.json'), \
+             patch.dict(publisher.feedconfig.LOCAL,{"claudePlans":{"claudeAgent":"Claude Max"}},clear=False):
+            plans=publisher.remember_claude_plans(current)
+            self.assertEqual(plans,{"claudeAgent":"Claude Max","claude_casey":"Claude Max","gateway-claude-x":"Claude Subscription"})
+            # Jordan (claudeAgent, Max) is gone from the live list but its Dec 10 sample still weighs 500%.
+            series=publisher.claude_series(history,current,plans)
+            self.assertEqual([p[1:] for p in series],[[650,1000],[390,600]])
+            # Plans are remembered: a later run without the seed and without Casey still knows both.
+            with patch.dict(publisher.feedconfig.LOCAL,{"claudePlans":{}},clear=False):
+                again=publisher.remember_claude_plans([])
+            self.assertEqual(again["claude_casey"],"Claude Max")
+            self.assertEqual(again["claudeAgent"],"Claude Max")
 
 if __name__=='__main__':
     unittest.main()

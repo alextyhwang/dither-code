@@ -52,6 +52,12 @@ test("sync puts a canvas under T3's chart without touching the SVG, and clear re
   assert.ok(!plot.hasAttribute("data-t3plus-dithered"));
 });
 
+test("T3's unnamed chart (2026-12) is found by its viewBox", () => {
+  const { document } = new JSDOM(chart(CLAUDE, CODEX).replace('role="img" aria-label="Daily processed tokens by provider"', 'aria-hidden="true"')).window;
+  createUsageDither(document).sync();
+  assert.ok(document.querySelector("#plot > canvas.t3plus-usage-dither"));
+});
+
 test("a re-mounted chart gets a fresh canvas and the old one is dropped", () => {
   const { document } = new JSDOM(`<main>${chart(CLAUDE, CODEX)}</main>`).window;
   const usage = createUsageDither(document);

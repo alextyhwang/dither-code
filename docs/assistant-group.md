@@ -33,8 +33,8 @@ What follows from this:
   Bots don't have to tag the threads they start.
 - **The order, top to bottom.** The Assistant with its non-running one-off threads
   under it, routines that just finished or need the owner, the inbox in T3's own
-  order, T3's Working shelf with the Assistant project's running threads, a flat **Routines** section
-  (whichever project each routine lives in), then T3's Snoozed and Settled
+  order, T3's Working shelf with the Assistant project's running threads, a **Routines** section
+  (whichever project each routine lives in, in groups), then T3's Snoozed and Settled
   shelves.
 - **Running work stays in Working.** T3 moves a running thread to its Working
   shelf. A thread of the Assistant's project stays in that shelf as T3's own
@@ -58,28 +58,52 @@ What follows from this:
   schedule in T3 renames the routine. A thread running several differently
   named schedules (one per job) keeps its own T3 title. A thread still titled
   with the old bot marker is a routine too, named without the marker.
-- **One row per routine.** Earlier runs of a new-thread schedule leave the
-  sidebar (the open one stays). A routine T3 puts in Snoozed or Settled, or does
-  not render, stays under Routines: t3+ draws its row from the feed and hides
-  the shelf copy.
+- **One tile per routine, drawn by t3+.** Earlier runs of a new-thread schedule
+  leave the sidebar (the open one stays). Every routine out of Working is drawn
+  by t3+ under Routines, wherever T3 keeps it (inbox, Snoozed, Settled, or no
+  row at all), and T3's own row is hidden in place. The drawn tile reads its
+  status from T3's hidden row when there is one (live), else from the feed;
+  click opens the thread and right-click opens T3's own menu for it (the event
+  goes to T3's hidden row). Drawn tiles have fixed sizes, so T3 re-rendering a
+  routine's row on a thread switch never moves the section.
+- **Routines sit side by side in groups.** A routine joins the group of its T3
+  project; a routine whose name starts with one of the owner's group names
+  (Settings > t3+ > Routine groups, `settings.routines.groupRules`, default
+  `ROUTINE_GROUP_RULES` in `src/personal.js`; say Reports) joins that group instead,
+  across projects. The section reads like pinned chats: each group under its
+  name in small muted text on the left, its routines as tiles side by side:
+  three to a row, a pair spread across the row, a single one in the middle.
+  A tile is the routine's 32px face and an 11px name (up to two lines) in one
+  72px square, which shows hover and the open routine at the same size in
+  every group; the click area is the tile's whole slot. The name drops the
+  group's name and a trailing note in parentheses: "Reports · Weekly (main)"
+  reads "Weekly". One badge sits on the face: what wants the owner (a dot for an
+  unread result, amber for a question or approval, red for a failure), else a
+  small pill with the time to the next run ("5h"). The full name, state, next
+  run and last run are in the tile's tooltip.
+- **Nothing moves under the pointer.** While the pointer is over the sidebar,
+  routines keep the places last drawn: one that was read stays popped up, and
+  a re-sort waits. New routines still appear. When the pointer leaves the
+  sidebar, everything moves to its place.
 - **A running routine sits in Working.** While a routine runs, T3's own row in
   the Working shelf stays there and the routine leaves the Routines section.
   With the Working shelf closed it is not drawn anywhere else. When the run
   ends it returns to Routines (or pops up if it wants the owner).
 - **Routines are not settled after a run.** Each run makes T3 un-settle the
   thread anyway, and a routine that settles itself would hide its unread "New
-  result" and trade T3's own row (live status, hover card, menu) for a drawn
-  one that updates every two minutes. A routine someone settles still shows
-  under Routines and opens without moving the sidebar.
-- **A routine row answers "is this loop healthy?"** Its second line is its state
-  and its next run: a question or approval, `Last run failed · next 9:00 PM`,
-  `New result · next …` (T3's unread Done), `Running now`, `Paused` (schedules
-  exist, none on), else `Next tomorrow 9:00 AM`. T3's own time on the right is
-  the last activity, which for a routine is its last run. The line comes from
-  row status and schedule metadata only, never message text.
+  result", and T3 would stop rendering its row, so its tile would fall back to
+  the feed, which updates every two minutes. A routine someone settles still
+  shows under Routines and opens without moving the sidebar.
+- **A routine answers "is this loop healthy?"** Its line (a popped routine's
+  second line, a tile's tooltip) is its state and its next run: a question or
+  approval, `Last run failed · next 9:00 PM`, `New result · next …` (T3's
+  unread Done), `Running now`, `Paused` (schedules exist, none on), else
+  `Next tomorrow 9:00 AM`. The tooltip adds the last run's age. The line comes
+  from row status and schedule metadata only, never message text.
 - **Ordered by attention.** Needs you (a request, or a failed run) first, then
-  unread results, running, quiet ones by next run, paused last. Quiet and
-  paused rows are dimmed until hovered or open, so a healthy list fades back.
+  unread results, running, quiet ones by next run, paused last; a group sits
+  where its first routine would. Popped rows that are quiet or paused recede
+  until hovered or open; tiles keep one strength, with paused faces greyed.
   The Routines header folds the section like T3's shelves; folded, the open
   routine and those that need you, failed or have an unread result stay.
 - **The face says who, and whether it is working.** Every routine has a face.
@@ -145,9 +169,12 @@ What follows from this:
   completed after it, is listed as `ok`. T3 does not record which thread a new-thread run started; it titles the run
   after the schedule, so the publisher takes the newest listed thread with that
   title in the schedule's project as the routine and lists the older ones in
-  `routineRuns`. Routine rows are ordered with CSS `order` like the
-  Assistant's; the Routines header is a t3+ `<li>` with a button and counts the
-  routines a profile shows.
+  `routineRuns`. Each routine also carries its project's T3 title
+  (`projectTitle`), the name of its group. The section is one t3+ `<li>` (the
+  shelf, which holds the groups) ordered with CSS `order` like
+  the Assistant's; its tiles are kept by routine, and its groups are rebuilt
+  only when what they hold changes. The Routines header is a t3+ `<li>` with a
+  button and counts the routines a profile shows.
 - Sidebar position: opening a thread from a t3+ row makes T3 scroll its own row
   into view, which for a settled routine is the hidden copy in the Settled shelf
   at the bottom. t3+ undoes that scroll for a moment after the click, unless the

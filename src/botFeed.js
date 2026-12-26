@@ -7,7 +7,7 @@ import { environmentFromKey, threadIdFromKey } from "./threadKey.js";
 //   { version: 1, generatedAt, environmentId,
 //     bots: { "<threadId>": { text: "", role: "assistant", at: null, model?, effort?, computer?,
 //                             projectId?, status?, pinned?, settled?, snoozed?, children?, updatedAt?,
-//                             nextRunAt?, lastRunAt?, lastRun?, paused?, routine?, title? } },
+//                             nextRunAt?, lastRunAt?, lastRun?, paused?, routine?, title?, projectTitle? } },
 //     threads?: { "<threadId>": { title, projectId, status, pinned, children, updatedAt } },
 //     routineRuns?: { "<older run threadId>": "<latest run threadId>" },
 //     assistant?: { projectId, title } }
@@ -18,6 +18,7 @@ import { environmentFromKey, threadIdFromKey } from "./threadKey.js";
 // publisher reads that list; a schedule alone is not enough): t3+ shows
 // it with the bots, under Routines, named by `title` (its schedule's). lastRun
 // is "ok" or "failed"; paused means the thread has schedules and none is on.
+// projectTitle is the project's T3 title (the name of the routine's group).
 // `routineRuns` lists earlier runs of schedules that start a new thread each
 // run; the latest run is the routine and the earlier ones leave the sidebar.
 // `assistant` names the Assistant's project as T3 titles it (its draft hero
@@ -73,7 +74,9 @@ export function parseBotFeedText(text) {
       computer,
       ...state,
       routine,
+      ...(entry.settled === true ? { settled: true } : {}),
       title: routine ? short(entry.title, 200) : "",
+      projectTitle: short(entry.projectTitle, 120),
       lastRunAt: isoOrNull(entry.lastRunAt),
       lastRun: entry.lastRun === "ok" || entry.lastRun === "failed" ? entry.lastRun : null,
       paused: entry.paused === true,

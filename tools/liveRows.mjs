@@ -43,6 +43,8 @@ const evaluate = async (expression) => {
 // A fresh page, so no earlier t3+ copy is running. The session that sent the
 // reload can hang on later evaluations, so a new one is attached, and each
 // poll gets its own short deadline.
+// A background tab pauses requestAnimationFrame, so t3+ would never render.
+await cdp.send("Target.activateTarget", { targetId: args.target });
 await cdp.send("Page.reload", {}, sessionId);
 await cdp.send("Target.detachFromTarget", { sessionId });
 await new Promise((resolve) => setTimeout(resolve, 3000));

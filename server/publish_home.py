@@ -15,6 +15,7 @@ goes to the feed folder next to t3plus.json
     python publish_home.py [--print]
 """
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -39,8 +40,12 @@ HISTORY = USERDATA / "t3plus" / "limits-history.json"
 # the providers that are configured now, so it can omit an account immediately
 # after it is removed. A dashboard history must keep the values we observed
 # while that account was configured.
-SPEND_HISTORY = USERDATA / "t3plus" / "usage-history.json"
+LEGACY_SPEND_HISTORY = USERDATA / "t3plus" / "usage-history.json"
+SPEND_HISTORY = USERDATA / "t3plus" / "usage-history-processed-v1.json"
+PROCESSED_TOKEN_FIELDS = ("uncachedInputTokens", "cachedInputTokens", "cacheCreationTokens", "outputTokens")
 ACTIVITY_HISTORY = USERDATA / "t3plus" / "activity-history.json"
+# id -> plan of every Claude account seen, so a removed account's old samples keep their weight.
+CLAUDE_PLANS = USERDATA / "t3plus" / "claude-plans.json"
 # Daily token totals change slowly: the activity source is asked at most every 30 minutes.
 ACTIVITY_CACHE = USERDATA / "t3plus" / "ai-activity-cache.json"
 ACTIVITY_MAX_AGE = 1800
@@ -167,12 +172,68 @@ def limits(providers, sources):
     for s in sources:
         if s.get("id") != "codex_gateway":
             continue
-        accounts = []
+        # The gateway source lists Codex and Claude accounts.
+        # Each joins its own pool; the gateway's Claude accounts are Claude Pro
+        # unless config.local.json's claudeGatewayAccounts says otherwise.
+        accounts, gateway_claude = [], 0
         for i, a in enumerate(s.get("accounts") or []):
             windows = [w for w in map(clean_window, (a.get("usageLimits") or {}).get("windows") or []) if w]
-            accounts.append({"label": safe_label(a.get("email"), f"Account {i + 1}"), "plan": str(a.get("plan") or "")[:40], "windows": windows})
+            if (a.get("driver") or "codex") == "claudeAgent":
+                if not windows:
+                    continue
+                gateway_claude += 1
+                known = gateway_claude_account(a.get("email"))
+                # A stable id for the limit history that carries no email address.
+                digest = hashlib.sha256(str(a.get("id") or a.get("email") or i).encode("utf-8")).hexdigest()[:12]
+                claude.append({"id": known.get("id") or f"gateway-claude-{digest}",
+                               "label": safe_label(known.get("label") or a.get("email"), f"Gateway {gateway_claude}"),
+                               "plan": str(known.get("plan") or a.get("plan") or "")[:40], "windows": windows,
+                               "checkedAt": (a.get("usageLimits") or {}).get("checkedAt") or s.get("checkedAt")})
+                continue
+            if (a.get("driver") or "codex") != "codex":
+                continue
+            account_id = hashlib.sha256(str(a.get("id") or a.get("email") or i).encode("utf-8")).hexdigest()[:12]
+            accounts.append({"id": f"gateway-codex-{account_id}",
+                             "label": safe_label(a.get("email"), f"Account {len(accounts) + 1}"),
+                             "plan": str(a.get("plan") or "")[:40], "windows": windows,
+                             "checkedAt": (a.get("usageLimits") or {}).get("checkedAt") or s.get("checkedAt")})
         codex = {"label": safe_label(s.get("label"), "Codex"), "checkedAt": s.get("checkedAt"), "accounts": accounts}
     return {"claude": claude, "codex": codex}
+
+
+def gateway_claude_account(email):
+    """A gateway Claude account that continues an earlier native profile.
+
+    config.local.json (untracked) maps the account's email to the profile it replaced, e.g.
+    {"claudeGatewayAccounts": {"<email>": {"id": "<old id>", "label": "<name>", "plan": "Claude Max"}}},
+    so its limit history keeps the old id, label and plan weight. The email never reaches the feed."""
+    table = feedconfig.LOCAL.get("claudeGatewayAccounts")
+    if not isinstance(table, dict) or not isinstance(email, str):
+        return {}
+    entry = table.get(email.strip().lower()) or table.get(email.strip())
+    return {k: str(v)[:40] for k, v in entry.items() if k in ("id", "label", "plan") and isinstance(v, str)} if isinstance(entry, dict) else {}
+
+
+def remember_claude_plans(claude):
+    """Every Claude account's plan, kept after the account disappears, so its old samples keep their weight.
+
+    Seeded from config.local.json's claudePlans (accounts that were removed before this existed)."""
+    plans = _read_json(CLAUDE_PLANS, {})
+    if not isinstance(plans, dict):
+        plans = {}
+    seed = feedconfig.LOCAL.get("claudePlans")
+    for key, plan in (seed.items() if isinstance(seed, dict) else ()):
+        if isinstance(key, str) and isinstance(plan, str):
+            plans.setdefault(key[:64], plan[:40])
+    changed = False
+    for c in claude:
+        if c.get("id") and c.get("plan") and plans.get(c["id"]) != c["plan"]:
+            plans[c["id"]] = c["plan"]
+            changed = True
+    if changed or not CLAUDE_PLANS.exists():
+        CLAUDE_PLANS.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(CLAUDE_PLANS, plans)
+    return plans
 
 
 def plan_weight(plan):
@@ -198,7 +259,9 @@ def spend(summary):
             continue
         cell = by_day[day][provider]
         cell[0] += float(b.get("costUsd") or 0)
-        cell[1] += int(sum((b.get("totals") or {}).values()))
+        totals = b.get("totals") or {}
+        # T3 includes reasoning tokens in outputTokens.
+        cell[1] += sum(int(totals.get(field) or 0) for field in PROCESSED_TOKEN_FIELDS)
     return {day: {p: [round(v[0], 4), v[1]] for p, v in provs.items()} for day, provs in sorted(by_day.items())}
 
 
@@ -210,38 +273,10 @@ def _read_json(path, fallback):
         return fallback
 
 
-def merge_spend_history(current):
-    """Merge the current T3 summary without dropping removed providers.
-
-    ``server.getUsageSummary`` reports the requested date range, but only for
-    providers that still exist in the current configuration.  Each observed
-    provider/day is therefore replaced with the newest cumulative value while
-    provider/day entries absent from this snapshot are retained indefinitely.
-    """
-    history = _read_json(SPEND_HISTORY, {})
-    if not isinstance(history, dict):
-        history = {}
-    for day, providers in current.items():
-        if not isinstance(day, str) or not isinstance(providers, dict):
-            continue
-        target = history.setdefault(day, {})
-        if not isinstance(target, dict):
-            target = history[day] = {}
-        for provider, value in providers.items():
-            if isinstance(value, list) and len(value) >= 2:
-                try:
-                    key = str(provider)[:64]
-                    incoming = [float(value[0]), int(value[1])]
-                    previous = target.get(key)
-                    if isinstance(previous, list) and len(previous) >= 2:
-                        incoming = [max(float(previous[0]), incoming[0]), max(int(previous[1]), incoming[1])]
-                    target[key] = incoming
-                except (TypeError, ValueError, OverflowError):
-                    continue
-    # Keep malformed/partial entries out of the published feed, but do not
-    # apply a time cutoff: history is explicitly meant to survive account
-    # removal and a period with no providers configured.
+def clean_spend_history(history):
     cleaned = {}
+    if not isinstance(history, dict):
+        return cleaned
     for day, providers in history.items():
         if not isinstance(day, str) or not isinstance(providers, dict):
             continue
@@ -254,9 +289,27 @@ def merge_spend_history(current):
                     pass
         if rows:
             cleaned[day] = rows
+    return cleaned
+
+
+def merge_spend_history(current):
+    """Keep corrected cumulative totals and fall back to the legacy archive for missing rows."""
+    corrected = clean_spend_history(_read_json(SPEND_HISTORY, {}))
+    for day, providers in clean_spend_history(current).items():
+        target = corrected.setdefault(day, {})
+        for provider, incoming in providers.items():
+            previous = target.get(provider, incoming)
+            target[provider] = [max(previous[0], incoming[0]), max(previous[1], incoming[1])]
+
     SPEND_HISTORY.parent.mkdir(parents=True, exist_ok=True)
-    write_atomic(SPEND_HISTORY, cleaned)
-    return dict(sorted(cleaned.items()))
+    write_atomic(SPEND_HISTORY, corrected)
+    published = clean_spend_history(_read_json(LEGACY_SPEND_HISTORY, {}))
+    for day, providers in corrected.items():
+        target = published.setdefault(day, {})
+        for provider, (cost, tokens) in providers.items():
+            legacy_cost, _ = target.get(provider, (0, 0))
+            target[provider] = [max(legacy_cost, cost), tokens]
+    return dict(sorted(published.items()))
 
 
 def database():
@@ -341,9 +394,12 @@ def codex_series():
     return points
 
 
-def claude_series(history, claude):
-    """The recorded Claude pool (weekly windows; Pro 100%, Max 500%) from this script's own samples."""
-    weights = {c["id"]: claude_weight(c.get("plan")) * 100 for c in claude}
+def claude_series(history, claude, plans=None):
+    """The recorded Claude pool (weekly windows; Pro 100%, Max 500%) from this script's own samples.
+
+    `plans` (id -> plan, from remember_claude_plans) weighs samples of accounts that are gone."""
+    weights = {k: claude_weight(v) * 100 for k, v in (plans or {}).items()}
+    weights.update({c["id"]: claude_weight(c.get("plan")) * 100 for c in claude})
     points = []
     for h in history:
         # Recovered feed snapshots can contain only the original aggregate.
@@ -561,10 +617,11 @@ def main():
         "spend": published_spend,
         "limits": lim,
         "codexSeries": codex_series(),
-        "claudeSeries": claude_series(history, lim["claude"]),
+        "claudeSeries": claude_series(history, lim["claude"], remember_claude_plans(lim["claude"])),
         "aiActivity": ai_activity(published_spend),
     }
-    # Weather and system status (home_extras.py) never stop the rest of the feed.
+    # Weather, system status (home_extras.py)
+    # never stop the rest of the feed.
     for key, read in (("weather", home_extras.weather), ("status", home_extras.status)):
         try:
             value = read()

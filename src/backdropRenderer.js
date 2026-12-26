@@ -1,4 +1,4 @@
-import { DITHER_CELL_CSS, DITHER_STYLES } from "./config.js";
+import { DITHER_CELL_CSS, DITHER_STYLES, T3PLUS } from "./config.js";
 import { ditherRgbInPlace, GLOW_SHAPE, glowPixelArt, glowSpriteSpan } from "./ditherMath.js";
 import { imageScrim } from "./gradient.js";
 
@@ -44,6 +44,7 @@ export function ditherGrid(width, height, dpr, cellCss = DITHER_CELL_CSS.medium)
 export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = null }) {
   const root = doc.documentElement;
   let lastKey = null;
+  let paintedAccent = null;
   let scheduledKey = null;
   let timer = null;
   let url = null;
@@ -145,6 +146,7 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
     if (timer) win.clearTimeout(timer);
     timer = null;
     lastKey = null;
+    paintedAccent = null;
     scheduledKey = null;
     root.removeAttribute("data-t3plus-dithered");
     root.removeAttribute("data-t3plus-glow-wide");
@@ -240,9 +242,8 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
   }
 
   const px = (v) => `${v.toFixed(3)}px`;
-  function run(job, key) {
+  function run(job, key, gen) {
     timer = null;
-    const gen = (generation += 1);
     render(job, gen, key)
       .then((blobs) => {
         if (!blobs || gen !== generation) return;
@@ -260,6 +261,7 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
         }
         root.setAttribute("data-t3plus-dithered", job.mode);
         lastKey = key;
+        paintedAccent = job.accent ?? null;
         // Let the new images paint before dropping the old ones.
         win.setTimeout(() => old.forEach((u) => u && win.URL.revokeObjectURL(u)), 1000);
       })
@@ -268,9 +270,10 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
         // Fall back to the CSS gradient rather than leave a stale image.
         root.removeAttribute("data-t3plus-dithered");
         lastKey = key;
+        paintedAccent = null;
       })
       .finally(() => {
-        if (scheduledKey === key) scheduledKey = null;
+        if (gen === generation) scheduledKey = null;
       });
   }
 
@@ -334,11 +337,24 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
     // (and the first check of a page runs before its URL is known), so a page
     // load renders it once, not twice.
     const key = JSON.stringify({ ...job, imageSrc: job.imageSrc ? `${imageSrc.length}:${imageSrc.slice(0, 64)}:${imageSrc.slice(-64)}` : null });
-    if (key === lastKey || key === scheduledKey) return;
+    if (key === scheduledKey) return;
+    if (scheduledKey) {
+      if (timer !== null) win.clearTimeout(timer);
+      timer = null;
+      scheduledKey = null;
+      generation += 1;
+    }
+    if (key === lastKey) {
+      if (paintedAccent && !root.hasAttribute("data-t3plus-dithered")) root.setAttribute("data-t3plus-dithered", job.mode);
+      return;
+    }
+    // Paint the new accent with CSS immediately while its sprites are prepared.
+    const recolor = job.accent && paintedAccent && job.accent !== paintedAccent;
+    if (recolor) root.removeAttribute("data-t3plus-dithered");
     scheduledKey = key;
-    if (timer) win.clearTimeout(timer);
-    // First paint immediately; later changes (resizes, slider drags) settle first.
-    timer = win.setTimeout(() => run(job, key), lastKey ? delayMs : 0);
+    const gen = ++generation;
+    // Debounce geometry and intensity changes after the first paint.
+    timer = win.setTimeout(() => run(job, key, gen), lastKey && !recolor ? delayMs : 0);
   }
 
   return { update, clear };

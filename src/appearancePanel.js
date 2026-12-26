@@ -286,6 +286,8 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const profilesToggle = switchButton("Sidebar profile tabs", (on) => actions.setSidebarFeature("profiles", on));
   const botsToggle = switchButton("Bot rows", (on) => actions.setSidebarFeature("bots", on));
   const homeToggle = switchButton("Usage widgets", (on) => actions.setHomeWidgets(on));
+  const usageLimitsToggle = switchButton("Usage page limits", (on) => actions.setUsagePage("limits", on));
+  const usageChartsToggle = switchButton("Usage page charts", (on) => actions.setUsagePage("charts", on));
   const compactToggle = switchButton("Compact sidebar header", (on) => actions.setSidebarFeature("compactHeader", on));
   const titleFirstToggle = switchButton("Title first", (on) => actions.setSidebarFeature("titleFirst", on));
   const demoToggle = switchButton("Screenshot mode", (on) => actions.setDemo(on));
@@ -326,6 +328,8 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     row({ title: "Title first", description: "Thread rows show the title on top, then project and branch on one line.", control: titleFirstToggle }),
     row({ title: "Compact sidebar header", description: "Hide the T3 Code logo row and put the sidebar button before the breadcrumbs.", control: compactToggle }),
     row({ title: "Usage widgets", description: "Pools, activity and usage under the new-thread composer, and the current provider's pool in thread details (Usage limits).", control: homeToggle }),
+    row({ title: "Usage page limits", description: "On T3's Usage page, Limits: one panel per provider, with its pool graph and compact dithered bars. Off shows T3's own.", control: usageLimitsToggle }),
+    row({ title: "Usage page charts", description: "On T3's Usage page, Cost and Tokens: the chart in dither pixels, zooming between time ranges. Off shows T3's own.", control: usageChartsToggle }),
   ]);
 
   const advanced = h("details", { class: "t3plus-advanced" }, [
@@ -441,6 +445,43 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     for (const bot of bots) botEditors.get(bot.key).update(bot);
   }
 
+  // Routine groups: names that group routines across projects (routineGroups.js),
+  // and how the routines are grouped now.
+  const groupRulesInput = h("input", { type: "text", class: "t3plus-input t3plus-routine-rules", "aria-label": "Routine group names", placeholder: "Reports, Backups", spellcheck: "false" });
+  const saveRules = () => {
+    const value = groupRulesInput.value;
+    groupRulesInput.dataset.saved = value;
+    actions.setRoutineGroupRules(value.split(","));
+  };
+  groupRulesInput.addEventListener("change", saveRules);
+  groupRulesInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") saveRules();
+  });
+  const routineGroupsList = h("ul", { class: "t3plus-routine-groups" });
+  const routineGroupsCard = h("div", { class: "t3plus-card" }, [
+    row({
+      title: "Routine groups",
+      description: "Routines sit side by side with the others of their T3 project. A routine whose name starts with one of these names joins that group instead, from any project. Separate names with commas.",
+      control: groupRulesInput,
+      extra: routineGroupsList,
+    }),
+  ]);
+  let routineGroupsKey = "";
+  function updateRoutineGroups(rules, groups) {
+    const text = rules.join(", ");
+    if (doc.activeElement !== groupRulesInput && groupRulesInput.dataset.saved !== text) {
+      groupRulesInput.value = text;
+      groupRulesInput.dataset.saved = text;
+    }
+    const key = JSON.stringify(groups);
+    if (key === routineGroupsKey) return;
+    routineGroupsKey = key;
+    routineGroupsList.replaceChildren(
+      ...groups.map((group) => h("li", {}, [h("strong", { text: group.label }), h("span", { text: group.names.join(", ") })])),
+    );
+    routineGroupsList.hidden = groups.length === 0;
+  }
+
   // Project profiles: which profile each project is in. "Server file" leaves it to t3plus.json.
   const projectsList = h("div", { class: "t3plus-projects" });
   const projectsEmpty = h("p", { class: "t3plus-row-desc t3plus-projects-empty" });
@@ -448,7 +489,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const projectsCard = h("div", { class: "t3plus-card" }, [
     row({
       title: "Project profiles",
-      description: "The profile tab each project shows under. Right-click a project folder in the sidebar to change it there. Server file keeps what t3plus.json says. Saved in this browser and Chrome Sync.",
+      description: "The profile tab each project shows under. Right-click a project folder or any of its threads in the sidebar to change it there. Server file keeps what t3plus.json says. Saved in this browser and Chrome Sync.",
       extra: h("div", {}, [projectsEmpty, projectsList, projectStatus]),
     }),
   ]);
@@ -472,6 +513,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
       update(next) {
         setText(name, next.label);
         setText(keyText, next.key);
+        keyText.hidden = next.key === next.label;
         group.setAttribute("aria-label", `Profile for ${next.label}`);
         const options = [["", "Server file"], ...next.profiles.map((p) => [p.id, p.label])];
         const key = options.map((o) => o.join("=")).join("|");
@@ -512,7 +554,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     for (const project of projects) projectRows.get(project.key).update(project);
     setText(projectsEmpty, profileCount === 0
       ? "No profiles are defined in t3plus.json yet."
-      : projects.length ? "" : "No projects yet. They appear here after their folders show in the sidebar.");
+      : projects.length ? "" : "No projects yet. They appear here once their threads or folders show in the sidebar.");
     projectsEmpty.hidden = profileCount > 0 && projects.length > 0;
     projectsList.hidden = profileCount === 0;
   }
@@ -526,6 +568,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("h3", { class: "t3plus-subsection-title", text: "Features" }),
     featuresCard,
     projectsCard,
+    routineGroupsCard,
     botsCard,
     advanced,
   ]);
@@ -590,6 +633,8 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     profilesToggle.setAttribute("aria-checked", String(settings.sidebar.profiles));
     botsToggle.setAttribute("aria-checked", String(settings.sidebar.bots));
     homeToggle.setAttribute("aria-checked", String(settings.home.widgets));
+    usageLimitsToggle.setAttribute("aria-checked", String(settings.usagePage.limits));
+    usageChartsToggle.setAttribute("aria-checked", String(settings.usagePage.charts));
     compactToggle.setAttribute("aria-checked", String(settings.sidebar.compactHeader));
     titleFirstToggle.setAttribute("aria-checked", String(settings.sidebar.titleFirst));
     demoToggle.setAttribute("aria-checked", String(settings.demo.enabled));
@@ -616,6 +661,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     setText(configStatus, state.configMessage);
 
     updateProjects(state.projects ?? [], config?.profiles.length ?? 0);
+    updateRoutineGroups(settings.routines.groupRules, state.routineGroups ?? []);
     setText(projectStatus, state.projectMessage ?? "");
 
     const bots = state.bots ?? [];

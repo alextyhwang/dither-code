@@ -35,5 +35,20 @@ export function bayerMaskUrl(density) {
   return `url("data:image/svg+xml,${encodeURIComponent(tile)}")`;
 }
 
+/**
+ * A mask for bars of any height: solid pixels along the top edge, thinning
+ * downward like the area under the charts' lines, then an even `floor`. Rows
+ * are dither cells, so it only repeats sideways.
+ */
+export function ditherFadeMaskUrl({ rows = 32, depth = 12, floor = 0.36 } = {}) {
+  let d = "";
+  for (let y = 0; y < rows; y += 1) {
+    const density = Math.max(floor, 1 - (y / depth) * (1 - floor));
+    for (let x = 0; x < 8; x += 1) if ((BAYER_8[x][y & 7] + 0.5) / 64 < density) d += `M${x} ${y}h1v1h-1z`;
+  }
+  const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="${rows}" viewBox="0 0 8 ${rows}" shape-rendering="crispEdges"><path d="${d}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(tile)}")`;
+}
+
 /** Heatmap pixel density per activity level (0 = no activity, a faint grid). */
 export const HEAT_DENSITY = Object.freeze([0.25, 0.34, 0.56, 0.78, 1]);

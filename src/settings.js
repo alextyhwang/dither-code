@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS, DITHER_SIZES, DITHER_STYLES, GRADIENT_MODES, IMAGE_SOURCES, STORAGE_KEYS, normalizeAccent } from "./config.js";
+import { normalizeGroupRules } from "./routineGroups.js";
 import { createKeyStore } from "./storage.js";
 
 const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -19,6 +20,8 @@ export function normalizeSettings(raw) {
   const glass = isObject(source.glass) ? source.glass : {};
   const sidebar = isObject(source.sidebar) ? source.sidebar : {};
   const home = isObject(source.home) ? source.home : {};
+  const usagePage = isObject(source.usagePage) ? source.usagePage : {};
+  const routines = isObject(source.routines) ? source.routines : {};
   const demo = isObject(source.demo) ? source.demo : {};
 
   const d = DEFAULT_SETTINGS;
@@ -46,8 +49,15 @@ export function normalizeSettings(raw) {
       // could save that default; v3 turns it on once, then the choice sticks.
       titleFirst: Number(source.version) >= 3 ? bool(sidebar.titleFirst, d.sidebar.titleFirst) : d.sidebar.titleFirst,
     },
+    routines: {
+      groupRules: normalizeGroupRules(routines.groupRules, d.routines.groupRules),
+    },
     home: {
       widgets: bool(home.widgets, d.home.widgets),
+    },
+    usagePage: {
+      limits: bool(usagePage.limits, d.usagePage.limits),
+      charts: bool(usagePage.charts, d.usagePage.charts),
     },
     demo: {
       enabled: bool(demo.enabled, d.demo.enabled),

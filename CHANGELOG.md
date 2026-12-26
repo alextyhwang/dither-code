@@ -4,6 +4,40 @@ Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
 
 ## Unreleased
 
+## 0.28.17 (2026-12-26)
+
+Everything since 0.24.4 in one release.
+
+**T3's Usage page**
+- **Limits:** one panel per provider, with Session, Weekly and other limits side by
+  side as compact dithered bars. With a home feed set up, the Claude and Codex panels
+  start with their pool's wide graph: what is left, when it runs out at the usual
+  pace, and the weekly resets. Claude's Fable limit and a free Codex account's
+  monthly limit are left out.
+- **Cost and Tokens:** the chart is drawn in dither pixels, and picking another time
+  range zooms through time to it. The ranges are loaded ahead of time, so they open at once.
+- Each has its own switch in Settings > t3+: **Usage page limits** and **Usage page
+  charts**. Off shows T3's own.
+
+**Pool charts**
+- Scroll, or pinch on a trackpad, to zoom from the week in to one day with hour
+  labels. Scroll sideways to pan, double-click for the week.
+- One status per pool says when it runs out, hits the 5-hour limit or is back.
+- Any thread shows its provider's pool in thread details, also when T3 has no usage
+  section there. Without a home feed, T3's own rows stay.
+
+**Sidebar**
+- Routines sit side by side in groups, like pinned chats: by project, or by the names
+  you list under **Routine groups** in Settings. A badge shows only what wants you,
+  or the time to the next run. Nothing moves while the pointer is over the sidebar.
+- Right-click any thread to move its project to a profile. This works in T3's flat
+  sidebar, which has no project folders.
+- Settling a thread opens the next one you see, not the next one in T3's own order.
+- Opening Snoozed, Settled or Working no longer flashes rows in the wrong place.
+- Titles are read right on T3 Nightly, which now marks project names like titles.
+
+**Lighter:** the Usage page code runs only while that page is open.
+
 ## 0.24.4 (2026-12-10)
 
 Everything since 0.19.2 in one release.

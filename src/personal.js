@@ -31,3 +31,9 @@ export const TASKS_BASE = "";
  *   Object.freeze({ botThreadId: "<thread id>", projectId: "<project id>", label: "Assistant", ownerName: "", skipTitlePrefixes: Object.freeze([]) })
  */
 export const ASSISTANT_GROUP = null;
+
+/**
+ * Names that make a routine group of their own across projects (docs/assistant-group.md,
+ * "Routine groups"), until Settings > t3+ > Routine groups has a list. Example: ["Reports"].
+ */
+export const ROUTINE_GROUP_RULES = Object.freeze([]);
