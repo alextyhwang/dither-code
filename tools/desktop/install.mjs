@@ -1,5 +1,5 @@
-// One-command install of t3+ in T3's desktop app (docs/desktop.md). build.mjs
-// bundles it with stamp.mjs and t3+'s own files into the release's install.mjs.
+// Installs t3+ in T3's desktop app (docs/desktop.md). setup.mjs runs it as part of
+// `npx t3plus`; build.mjs bundles both, with t3+'s own files, into the release's install.mjs.
 //
 //   (nothing)   install, or update what is there
 //   check       say what a run would do; writes nothing
@@ -59,7 +59,7 @@ export async function install(args, {
   payload: files, platform = process.platform, home = homedir(), env = process.env, places, nodeVersion = process.versions.node,
   isRoot = process.getuid?.() === 0, terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY), ask = askTerminal, log = console.log,
   processes = () => listProcesses({ platform, env }), openIt = (app) => openApp(app, { platform, env }),
-  wait = (ms) => new Promise((done) => setTimeout(done, ms)),
+  wait = (ms) => new Promise((done) => setTimeout(done, ms)), during = (_label, work) => work,
 } = {}) {
   /** True, false, or null when the system would not say. */
   const running = () => processes().then((commands) => isAppRunning(commands, platform), () => null);
@@ -147,7 +147,7 @@ export async function install(args, {
           log(`T3 Code reloads its window in ${RELOAD_NOTICE_MS / 1000} seconds. Save unsent text first (Ctrl+C stops).`);
           await wait(RELOAD_NOTICE_MS);
         }
-        await stampApp(app, { ...quiet, check: false, log });
+        await during(`t3+ for ${app.name}`, stampApp(app, { ...quiet, check: false, log }));
         ready.push({ app, folder: await real(folder) });
       } catch (error) {
         if (!(error instanceof StampError)) throw error;

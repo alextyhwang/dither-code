@@ -106,7 +106,8 @@ const CHECK = `(() => {
     if (parent === "shelf:working") seen.working++;
     if (parent === "shelf:settled") seen.settled++;
     const where = isHome ? "Home" : parent || "inbox";
-    const title = row.querySelector("[dir]");
+    // The project name has a dir too, and comes first on a card.
+    const title = row.querySelector(".mt-1 > [dir]") ?? row.querySelector("[dir]");
     const name = (title?.textContent || key).slice(0, 28);
     const dots = row.querySelectorAll("[data-t3plus-dot]");
     const icon = row.querySelector("img.size-4");

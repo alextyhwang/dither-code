@@ -278,16 +278,26 @@ async function swap(fresh, folder, log) {
   if (replacing) await rm(old, { recursive: true, force: true, maxRetries: 5 }).catch(() => log(`Note: could not delete ${old}. The next run will.`));
 }
 
+/** Runs `work` on every item, 24 at a time. The first failure stops the rest before it is thrown. */
+async function each(items, work) {
+  const waiting = [...items];
+  let failed = null;
+  await Promise.all(Array.from({ length: 24 }, async () => {
+    while (waiting.length && !failed) await work(waiting.shift()).catch((error) => { failed ??= { error }; });
+  }));
+  if (failed) throw failed.error;
+}
+
 /** Every file is there with the bytes it should have, and nothing else is. */
 async function verifyFolder(folder, expected) {
   const seen = new Set();
-  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
-    if (entry.isDirectory()) continue;
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
+  await each(entries.filter((entry) => !entry.isDirectory()), async (entry) => {
     const path = join(entry.parentPath ?? entry.path, entry.name);
     const name = relative(folder, path).split(sep).join("/");
     if (!expected.has(name) || sha256(await readFile(path)) !== expected.get(name)) refuse(`The new copy failed its check (${name}). Nothing was changed.`);
     seen.add(name);
-  }
+  });
   if (seen.size !== expected.size) refuse("The new copy failed its check (a file is missing). Nothing was changed.");
   const html = await readFile(join(folder, "index.html"), "utf8");
   for (const [, url] of html.matchAll(/(?:src|href)="\/([^"?#]+)"/g)) if (!expected.has(url)) refuse(`The new copy failed its check (its page needs ${url}). Nothing was changed.`);
@@ -303,12 +313,12 @@ async function writeCopy({ archive, client, version }, payload, fresh) {
   };
   // First, so --remove also recognizes a copy that was interrupted.
   await put(MARKER, Buffer.from(`${JSON.stringify({ madeBy: MADE_BY, t3Version: version, t3plusVersion: payload.version, client: archive.id, payload: payload.id }, null, 2)}\n`));
-  for (const [name, entry] of listFiles(client)) {
+  await each(listFiles(client), async ([name, entry]) => {
     let data = await archive.read(entry, [...CLIENT, name].join("/"));
     if (name === "index.html") data = Buffer.from(addTags(data.toString("utf8")));
     await put(name, data);
-  }
-  for (const [name, data] of payload.files) await put(`${PAYLOAD_DIR}/${name}`, data);
+  });
+  await each(payload.files, ([name, data]) => put(`${PAYLOAD_DIR}/${name}`, data));
   await verifyFolder(fresh, expected);
   return expected.size;
 }

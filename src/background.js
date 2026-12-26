@@ -10,6 +10,7 @@
 import { CONFIG_LIMITS } from "./config.js";
 import { CALENDAR_AGENDA_ENDPOINT, FETCH_ENDPOINTS, TASKS_PAGE_ENDPOINT } from "./hosts.js";
 import { T3_ORIGIN } from "./personal.js";
+import { startFileWatch } from "./selfUpdate.js";
 import { isTaskRoute } from "./tasks.js";
 
 const failure = (error) => ({ ok: false, status: 0, error: error instanceof Error ? error.message : String(error) });
@@ -108,4 +109,14 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
 // The toolbar icon opens T3's Settings on the t3+ section (#t3plus, read by src/app.js).
 if (typeof chrome !== "undefined" && chrome.action?.onClicked) {
   chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: `${T3_ORIGIN}/settings/appearance#t3plus` }));
+}
+
+// `npx t3plus` puts newer files in this folder: reload onto them.
+if (typeof chrome !== "undefined" && chrome.alarms && chrome.runtime?.getURL) {
+  startFileWatch({ runtime: chrome.runtime, alarms: chrome.alarms });
+}
+
+// Opens t3+'s storage as soon as it is added, which is how `npx t3plus` sees that it is there (tools/desktop/browsers.mjs).
+if (typeof chrome !== "undefined" && chrome.runtime?.onInstalled) {
+  chrome.runtime.onInstalled.addListener(() => chrome.storage.local.set({ "t3plus.loaded.v1": chrome.runtime.getManifest().version }));
 }

@@ -1,7 +1,7 @@
 {
   "name": "t3plus",
-  "version": "1.0.0",
-  "description": "Installs t3+, an unofficial add-on for T3 Code, in the T3 Code desktop app (macOS and Windows)",
+  "version": "1.1.0",
+  "description": "Installs t3+, an unofficial add-on for T3 Code, in your browser or the T3 Code desktop app",
   "type": "module",
   "bin": {
     "t3plus": "cli.mjs"

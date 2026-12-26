@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import * as esbuild from "esbuild";
 import { INSTALL_COMMAND, installCommand } from "../src/desktop/command.js";
+import { pack } from "../tools/desktop/bundle.mjs";
 import { fakePayload } from "./support/fakeT3App.js";
 
 const windows = process.platform === "win32";
@@ -28,10 +28,10 @@ let base;
 let home;
 before(async () => {
   home = await mkdtemp(join(tmpdir(), "t3plus-command-"));
-  const files = Object.fromEntries([...fakePayload("1.2.3")].map(([name, data]) => [name, data.toString("base64")]));
+  const manifest = Buffer.from(JSON.stringify({ version: "1.2.3", key: "AAAA" }));
   const { outputFiles } = await esbuild.build({
     entryPoints: [fileURLToPath(new URL("../tools/desktop/entry.mjs", import.meta.url))], bundle: true, write: false, platform: "node", format: "esm", target: "node18",
-    define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(gzipSync(JSON.stringify(files)).toString("base64")) },
+    define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(pack({ desktop: fakePayload("1.2.3"), browser: new Map([["manifest.json", manifest]]) })) },
   });
   server = createServer((request, response) => {
     if (request.url === "/moved.mjs") { response.writeHead(302, { location: "/install.mjs" }).end(); return; } // as GitHub's latest/download does
@@ -66,8 +66,8 @@ test("the command has nothing any of the shells would change", () => {
 for (const shell of SHELLS) {
   test(`${shell[0]}: runs the installer through a redirect and passes the word after it`, async () => {
     const { code, text } = await run(shell, `${installCommand(`${base}/moved.mjs`)} remove`);
-    assert.match(text, windows || process.platform === "darwin" ? /Nothing to remove/ : /macOS and Windows/);
-    assert.equal(code, windows || process.platform === "darwin" ? 0 : 1);
+    assert.match(text, /Nothing to remove/);
+    assert.equal(code, 0);
   });
 
   test(`${shell[0]}: a failed download or a page that is not the installer stops with one line`, async () => {
@@ -91,7 +91,7 @@ test("npx: the launcher runs the latest installer, passes the word after it, and
     return run(["node", () => [process.execPath, [file, "remove"]]]);
   };
   const { text } = await launch("moved.mjs");
-  assert.match(text, windows || process.platform === "darwin" ? /Nothing to remove/ : /macOS and Windows/);
+  assert.match(text, /Nothing to remove/);
   const failed = await launch("missing.mjs");
   assert.equal(failed.code, 1);
   assert.match(failed.text, /needs Node 20 or newer.*HTTP 404/);

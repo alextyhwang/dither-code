@@ -28,13 +28,11 @@ export function releaseNotes(info) {
 
 ### Install
 
-Unzip the download into your extension folder, reload t3+ in chrome://extensions (Developer mode), then refresh https://app.t3.codes.
-
-For the T3 Code desktop app (experimental, macOS and Windows), paste this in a terminal with Node 20 or newer. It explains the access t3+ gets and asks first:
+Paste this in a terminal with Node 20 or newer, for your browser or the T3 Code desktop app (experimental, macOS and Windows). The same command updates t3+:
 
     ${INSTALL_COMMAND}
 
-The t3plus-desktop ZIP does the same by hand; see the README inside it.
+By hand: unzip the t3plus ZIP into your extension folder and load it in chrome://extensions (Developer mode), then refresh https://app.t3.codes. The t3plus-desktop ZIP is for the desktop app; see the README inside it.
 `;
 }
 

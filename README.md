@@ -73,22 +73,32 @@ icon opens it.
 
 ## Install
 
-### T3 Code desktop app (experimental)
-
-With T3 Code for macOS or Windows and [Node](https://nodejs.org) 20 or newer, paste this in
-Terminal, PowerShell or Command Prompt:
+With [Node](https://nodejs.org) 20 or newer, paste this in Terminal, PowerShell or Command Prompt:
 
 ```sh
 npx t3plus
 ```
 
-It makes a copy of your app's interface with t3+ added, explains the access t3+ gets, and asks
-before T3 Code uses it. **t3+ then has the app's full access**: it can read conversations, reach
-connected computers and run commands. Run the same command after each T3 Code or t3+ update, or
-with ` remove` after it to undo everything. The feeds, Tasks and Calendar need the browser
-extension. More in [docs/desktop.md](docs/desktop.md).
+It finds your browser and the T3 Code desktop app, and asks where you want t3+: the desktop app,
+the browser or both. Run the same command for updates; it then asks nothing. `npx t3plus remove`
+undoes everything.
 
-### Browser extension
+### In your browser
+
+Works in Chrome, Edge, Brave, Arc, Helium and other Chromium browsers. Browsers don't let a
+program add an extension, so you do one step yourself: the installer puts the files in place, opens
+your browser, copies what you need to paste, and tells you when t3+ is running. To go straight
+there, use `npx t3plus browser`.
+
+After an update, t3+ reloads itself within a minute. Your settings stay.
+
+The glow, composer, wallpapers, screenshot mode, bot faces and the Usage page's bars and charts
+work right away. The pool graphs, usage widgets, bot status and profile tabs read small JSON
+files that you publish from the machine running T3, and they need a build that knows where
+those files are. [docs/setup.md](docs/setup.md) explains both.
+
+<details>
+<summary>By hand, without Node</summary>
 
 1. Download `t3plus-vX.Y.Z.zip` from the
    [latest release](https://github.com/alextyhwang/t3plus/releases/latest) and unzip it.
@@ -97,13 +107,17 @@ extension. More in [docs/desktop.md](docs/desktop.md).
 3. Click Load unpacked and pick the unzipped folder.
 4. Reload https://app.t3.codes and click the t3+ toolbar icon to open its settings.
 
-The glow, composer, wallpapers, screenshot mode, bot faces and the Usage page's bars and charts
-work right away. The pool graphs, usage widgets, bot status and profile tabs read small JSON
-files that you publish from the machine running T3, and they need a build that knows where
-those files are. [docs/setup.md](docs/setup.md) explains both.
+To update, unzip the new release over the old folder.
 
-To update, unzip the new release over the old folder, click reload on the t3+ card in
-`chrome://extensions`, and reload the T3 tab. Your settings carry over.
+</details>
+
+### In the T3 Code desktop app (experimental)
+
+For macOS and Windows. The installer makes a copy of your app's interface with t3+ added, explains
+the access t3+ gets, and asks before T3 Code uses it. **t3+ then has the app's full access**: it can
+read conversations, reach connected computers and run commands. Run `npx t3plus` again after each
+T3 Code or t3+ update. The feeds, Tasks and Calendar need the browser extension. More in
+[docs/desktop.md](docs/desktop.md).
 
 ### Building from source
 
@@ -122,10 +136,15 @@ Your feed folder and the optional integrations are set in `src/personal.js`
 ## Privacy
 
 The content script runs only on `https://app.t3.codes/*`. Its only permissions are
-`storage` and the origins you add for your own feeds, which the background worker
-fetches at exact URLs without cookies or redirects. It doesn't call T3's API, read
+`storage`, `alarms` (once a minute it looks whether its own files were updated) and the
+origins you add for your own feeds, which the background worker fetches at exact URLs
+without cookies or redirects. It doesn't call T3's API, read
 cookies or send anything to T3. Settings stay in your browser, with a copy in Chrome
 Sync and in T3's page storage so a reinstall keeps them.
+
+The installer looks for known browsers and asks your system which one is the default. To notice
+that t3+ was added, it checks the dates of t3+'s own storage folder in the browser you picked. It
+opens no other browser file.
 
 ## Development
 

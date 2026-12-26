@@ -6,6 +6,7 @@
 // WebSocket/RPC, or send anything to T3's server. The background worker handles
 // feeds and private widget APIs.
 import { createT3Plus } from "../app.js";
+import { watchForExtensionReload } from "../selfUpdate.js";
 import { createGroupViewStore } from "../assistantGroup.js";
 import { exportAll, importAll, mirrorToSync, restoreBackups } from "../backup.js";
 import { createBackdropRenderer } from "../backdropRenderer.js";
@@ -29,6 +30,8 @@ import { STORAGE_KEYS } from "../config.js";
 const area = chrome.storage.local;
 const sync = chrome.storage.sync;
 const changed = chrome.storage.onChanged;
+// After an update, move this tab onto the new version.
+watchForExtensionReload({ win: window, doc: document, runtime: chrome.runtime });
 
 const fetchRemote = createRuntimeFetcher(chrome.runtime);
 /** Tasks and the calendar share the task site's passkey session. */

@@ -9,9 +9,10 @@ import { FEED_BASE, T3_ORIGIN, TASKS_BASE } from "../src/personal.js?shipped";
 const css = await readFile(new URL("../src/styles/content.css", import.meta.url), "utf8");
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
-test("manifest is MV3, storage-only, runs only on T3 and grants every origin t3+ requests", () => {
+test("manifest is MV3, asks for no permission with a warning, runs only on T3 and grants every origin t3+ requests", () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["storage"]);
+  // alarms: looking for updated files once a minute (selfUpdate.js). Neither shows an install warning.
+  assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
   assert.deepEqual(manifest.content_scripts[0].matches, [`${T3_ORIGIN}/*`]);
   assert.deepEqual(manifest.web_accessible_resources[0].matches, [`${T3_ORIGIN}/*`]);
   assert.equal(manifest.background.service_worker, "background.js");
