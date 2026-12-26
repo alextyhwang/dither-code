@@ -2,7 +2,7 @@
 // server and an empty home, with the installer bundled as build.mjs does.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,9 +58,9 @@ const run = ([, shell], command) => new Promise((done, fail) => {
 });
 
 test("the command has nothing any of the shells would change", () => {
-  assert.equal(installCommand(), INSTALL_COMMAND);
-  assert.match(INSTALL_COMMAND, /^node -e "[^"!$%`\\\n^]+"$/);
-  assert.ok(INSTALL_COMMAND.includes("https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs"));
+  assert.match(INSTALL_COMMAND, /^npx github:alextyhwang\/t3plus#npx$/);
+  assert.match(installCommand(), /^node -e "[^"!$%`\\\n^]+"$/);
+  assert.ok(installCommand().includes("https://github.com/alextyhwang/t3plus/releases/latest/download/install.mjs"));
 });
 
 for (const shell of SHELLS) {
@@ -81,6 +81,24 @@ for (const shell of SHELLS) {
   });
 }
 
-test("the documentation has this exact command", async () => {
-  for (const file of ["README.md", "docs/desktop.md"]) assert.ok((await readFile(new URL(`../${file}`, import.meta.url), "utf8")).includes(INSTALL_COMMAND), file);
+test("npx: the launcher runs the latest installer, passes the word after it, and stops on a failed download", async () => {
+  const source = await readFile(new URL("../tools/npx/cli.mjs", import.meta.url), "utf8");
+  const url = installCommand().match(/fetch\('([^']+)'\)/)[1];
+  assert.ok(source.includes(`"${url}"`));
+  const file = join(home, "cli.mjs");
+  const launch = async (path) => {
+    await writeFile(file, source.replace(url, `${base}/${path}`));
+    return run(["node", () => [process.execPath, [file, "remove"]]]);
+  };
+  const { text } = await launch("moved.mjs");
+  assert.match(text, windows || process.platform === "darwin" ? /Nothing to remove/ : /macOS and Windows/);
+  const failed = await launch("missing.mjs");
+  assert.equal(failed.code, 1);
+  assert.match(failed.text, /needs Node 20 or newer.*HTTP 404/);
+});
+
+test("the documentation has these exact commands", async () => {
+  const read = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
+  for (const file of ["README.md", "docs/desktop.md"]) assert.ok((await read(file)).includes(INSTALL_COMMAND), file);
+  assert.ok((await read("docs/desktop.md")).includes(installCommand()));
 });
