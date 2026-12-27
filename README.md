@@ -1,9 +1,9 @@
-# t3+ — the original companion for T3 Code
+# t3+ — a companion extension for T3 Code
 
 [![Latest release](https://img.shields.io/github/v/release/alextyhwang/t3plus?display_name=tag&sort=semver&color=766dff)](https://github.com/alextyhwang/t3plus/releases/latest)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-766dff)](LICENSE)
 
-`t3+` is the original, unofficial companion for [T3 Code](https://t3.codes), created and
+`t3+` is an unofficial companion for [T3 Code](https://t3.codes), created and
 maintained by [Alex Wang](https://github.com/alextyhwang). It adds a pixel-art glow, usage
 widgets, bot threads, sidebar profiles, a screenshot mode and a browser preview while leaving
 T3's own data untouched.
@@ -140,5 +140,5 @@ Changes are in [CHANGELOG.md](CHANGELOG.md) and plans are in [ROADMAP.md](ROADMA
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE) permits noncommercial use, forks and changes. If you share
-t3+ or a fork, keep every `Required Notice:` line from [LICENSE](LICENSE) so the original is
+t3+ or a fork, keep every `Required Notice:` line from [LICENSE](LICENSE) so the project is
 credited. Commercial use, including use by a company for its business, requires separate permission.

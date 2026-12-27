@@ -10,7 +10,7 @@ authors:
 repository-code: https://github.com/alextyhwang/t3plus
 url: https://github.com/alextyhwang/t3plus
 license: LicenseRef-PolyForm-Noncommercial-1.0.0
-abstract: "The original unofficial companion extension for T3 Code with usage widgets, bot threads, profiles, a configurable glow and screenshot mode."
+abstract: "An unofficial companion extension for T3 Code with usage widgets, bot threads, profiles, a configurable glow and screenshot mode."
 keywords:
   - T3 Code
   - browser extension
