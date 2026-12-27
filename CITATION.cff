@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use t3+, please cite the repository and preserve the required notice in LICENSE."
+type: software
+title: "t3+"
+version: "0.31.1"
+authors:
+  - family-names: Wang
+    given-names: Alex
+    website: https://github.com/alextyhwang
+repository-code: https://github.com/alextyhwang/t3plus
+url: https://github.com/alextyhwang/t3plus
+license: LicenseRef-PolyForm-Noncommercial-1.0.0
+abstract: "The original unofficial companion extension for T3 Code with usage widgets, bot threads, profiles, a configurable glow and screenshot mode."
+keywords:
+  - T3 Code
+  - browser extension
+  - Chrome extension
+  - developer tools
+  - usage widgets
+  - screenshot mode
+date-released: 2026-12-26
+
