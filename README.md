@@ -1,9 +1,9 @@
-# t3+ — a companion extension for T3 Code
+# dither-code - a companion extension and frontend for T3 Code
 
 [![Latest release](https://img.shields.io/github/v/release/alextyhwang/t3plus?display_name=tag&sort=semver&color=766dff)](https://github.com/alextyhwang/t3plus/releases/latest)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-766dff)](LICENSE)
 
-`t3+` is an unofficial companion for [T3 Code](https://t3.codes), created and
+'dither-code' (formerly t3+) companion for [T3 Code](https://t3.codes), created and
 maintained by [Alex Wang](https://github.com/alextyhwang). It adds a pixel-art glow, usage
 widgets, bot threads, sidebar profiles, a screenshot mode and a browser preview while leaving
 T3's own data untouched.
