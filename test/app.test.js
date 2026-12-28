@@ -82,6 +82,10 @@ test("controls switch modes, persist, and drive the composer theme", async () =>
   const accentRow = panel.querySelector(".t3plus-color").closest(".t3plus-row");
 
   assert.equal(modeOf(doc), "half-circle");
+  assert.deepEqual([imageRow.hidden, accentRow.hidden], [true, true], "a ready-made theme needs no controls");
+  const own = panel.querySelector('.t3plus-themes input[value="own"]');
+  own.checked = true;
+  own.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
   assert.equal(imageRow.hidden, true);
   assert.equal(accentRow.hidden, false);
 
@@ -220,7 +224,7 @@ test("wallpaper selection feeds the same asset to CSS and dither, persists and r
   const reloaded = createDom("/env/thread", T3_COMPOSER_HTML);
   const third = createApp(reloaded, storage).app;
   await third.start();
-  assert.match(reloaded.window.document.documentElement.style.getPropertyValue("--t3plus-image"), /wallpaper-facets\.svg/);
+  assert.match(reloaded.window.document.documentElement.style.getPropertyValue("--t3plus-image"), /wallpaper-planet\.webp/); // the last one picked
   third.stop();
 });
 

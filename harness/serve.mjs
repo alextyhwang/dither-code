@@ -10,7 +10,7 @@ import { withAssistantIds } from "./fixture.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const port = Number(process.argv[2] ?? 4378);
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".json": "application/json" };
 
 createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));

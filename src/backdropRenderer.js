@@ -160,27 +160,28 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
     wideUrl = null;
   }
 
+  async function decodeImage(src) {
+    // Read through fetch into a data URL so the canvas is never tainted,
+    // whatever origin the image came from (extension asset, blob, data URL).
+    let dataSrc = src;
+    if (!src.startsWith("data:")) {
+      const blob = await (await win.fetch(src)).blob();
+      dataSrc = await new Promise((resolve, reject) => {
+        const reader = new win.FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+    }
+    const img = new win.Image();
+    img.decoding = "async";
+    img.src = dataSrc;
+    await img.decode();
+    return img;
+  }
   function loadImage(src) {
     if (!imageCache.has(src)) {
-      const promise = (async () => {
-        // Read through fetch into a data URL so the canvas is never tainted,
-        // whatever origin the image came from (extension asset, blob, data URL).
-        let dataSrc = src;
-        if (!src.startsWith("data:")) {
-          const blob = await (await win.fetch(src)).blob();
-          dataSrc = await new Promise((resolve, reject) => {
-            const reader = new win.FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(blob);
-          });
-        }
-        const img = new win.Image();
-        img.decoding = "async";
-        img.src = dataSrc;
-        await img.decode();
-        return img;
-      })();
+      const promise = decodeImage(src);
       imageCache.clear(); // keep only the current image
       imageCache.set(src, promise);
       promise.catch(() => imageCache.delete(src));
@@ -370,5 +371,32 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
     return mainColor(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
   }
 
-  return { update, clear, imageColor };
+  /**
+   * Draws a ready-made theme (themes.js) into its small tile on the Settings
+   * page: the same glow or picture, in the same pixels, in T3's current colors.
+   * A tile is redrawn only when those colors change.
+   */
+  const tiles = new WeakMap(); // canvas -> what it shows
+  async function themeArt(canvas, { look }, src) {
+    const accent = look.mode === "image" ? null : toRgb(look.accent === "theme" ? computedColor("var(--primary, #6d7cff)", root) : look.accent, "#6d7cff");
+    const background = toRgb(computedColor("var(--background, #0a0a0a)", root), "#0a0a0a");
+    const key = `${accent}|${background}`;
+    if (!background || tiles.get(canvas) === key) return;
+    tiles.set(canvas, key);
+    const { width, height } = canvas;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    let pixels;
+    if (accent) pixels = new win.ImageData(glowPixelArt({ width, height, cx: 0.5, cy: 0.52, rgb: accent, intensity: look.intensity / 100, style: look.ditherStyle }), width, height);
+    else {
+      const img = await decodeImage(src).catch(() => null);
+      if (!img || tiles.get(canvas) !== key) return void (img || tiles.delete(canvas));
+      const scrim = imageScrim(look.intensity / 100);
+      drawCoverWithScrim(ctx, img, width, height, { cx: 0.5, background, scrimTop: 1 - scrim.top, scrimBottom: 1 - scrim.bottom });
+      pixels = ctx.getImageData(0, 0, width, height);
+      ditherRgbInPlace(pixels.data, width, height, 5, look.ditherStyle);
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }
+
+  return { update, clear, imageColor, themeArt };
 }

@@ -12,7 +12,7 @@ frontend for the desktop app.
 This is the canonical repository for dither-code. Forks and improvements are welcome for noncommercial
 use. Please keep the `Required Notice` from [LICENSE](LICENSE) in every shared copy.
 
-![The four usage graphs under T3 Code's composer, then the pools, the activity heatmap and the limit bars up close](docs/images/demo.gif)
+![T3 Code turns into T3 Code with dither-code: usage graphs, predicted resets, bot threads and themes](docs/images/demo.gif)
 
 <sub>The names and usage numbers in these pictures are made up. dither-code is not made by or affiliated
 with the T3 Code team.</sub>
@@ -43,12 +43,25 @@ while T3 is closed, or to add Weather and Status cards, you can run a [usage fee
 - **Floating browser preview.** Keep a browser surface below thread details or expand it into the
   chat column. See [the behavior notes](docs/floating-preview.md).
 
-### A look you can change
+### Themes
 
-A dithered glow sits behind a see-through composer. Pick Bayer, Grain or Spectrum pixels, a smooth
-gradient, one of the bundled Aurora, Contours and Facets wallpapers, or your own image. It follows
-your T3 theme color, or pick your own: the send button, the Activity cells and the switches then take
-that color, or the main color of your picture.
+![The Glow, Coral, Wave, Sunset and Planet themes, each one spreading over the last in pixels](docs/images/themes.gif)
+
+Five are ready to use. Open **Settings > dither-code** and click one; the send button, the Activity
+cells and the switches change color with it.
+
+| | |
+| --- | --- |
+| ![Coral: an orange and red glow](docs/images/theme-coral.webp)<br>**Coral** | ![Wave: a teal wave](docs/images/theme-wave.webp)<br>**Wave** |
+| ![Sunset: orange bands over blue hills](docs/images/theme-sunset.webp)<br>**Sunset** | ![Planet: a ringed planet over purple clouds](docs/images/theme-planet.webp)<br>**Planet** |
+
+The fifth, **Glow**, is what a new install shows and follows your T3 theme color.
+
+**Your own** starts from the theme you have on. Pick Bayer, Grain or Spectrum pixels or a smooth
+gradient, a color, a bundled wallpaper or your own image, the pixel size and the strength. The look you
+make is kept while you try the others. Your image stays in your browser.
+
+<sub>The Wave, Sunset and Planet pictures were made with an AI image generator.</sub>
 
 ### Screenshot mode
 
@@ -63,7 +76,7 @@ before you share it.
 
 ### Settings that stay yours
 
-The dither-code page in T3's Settings has a live preview and a switch for each feature. Settings stay in
+The dither-code page in T3's Settings has a live preview, the themes and a switch for each feature. Settings stay in
 your browser, with a copy in Chrome Sync and T3's page storage so a reinstall keeps them.
 
 ![The dither-code settings page](docs/images/settings.png)

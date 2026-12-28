@@ -15,6 +15,7 @@ import {
 import { createBuilder, setText, syncAttr, uniqueId as id } from "./dom.js";
 import { INSTALL_COMMAND } from "./desktop/command.js";
 import { CONFIG_SOURCES } from "./remoteConfig.js";
+import { OWN_THEME, THEMES, themeOf } from "./themes.js";
 import { isDesktopApp } from "./route.js";
 
 /**
@@ -48,7 +49,7 @@ export function ensurePanelMounted(container, panel) {
  *   bots: [{ key, title, titleLabel, prefs: { shape, color }, view, preview }], botMessage,
  * }
  */
-export function createAppearancePanel(doc, actions, { assetUrl = (path) => path } = {}) {
+export function createAppearancePanel(doc, actions, { assetUrl = (path) => path, drawTheme = null } = {}) {
   const h = createBuilder(doc);
   const desktop = isDesktopApp(doc.defaultView);
   const row = ({ title, description, control, extra }) => {
@@ -135,6 +136,42 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     control: [thumb, uploadButton, removeButton, fileInput],
     extra: h("div", {}, [wallpaperPicker, imageCaption]),
   });
+
+  // Ready-made themes, one click each. "Your own" opens the controls below it.
+  const themeName = id("theme");
+  const themeInputs = new Map();
+  const themeCanvases = new Map();
+  let ownOpen = false;
+  const themeTile = (value, label, art) => {
+    const input = h("input", { type: "radio", name: themeName, value, class: "t3plus-sr-only", "aria-label": label });
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      ownOpen = value === OWN_THEME;
+      syncThemes();
+      actions.setTheme(value);
+    });
+    themeInputs.set(value, input);
+    return h("label", { class: "t3plus-theme" }, [input, art, h("span", { class: "t3plus-theme-label", text: label })]);
+  };
+  const themeRow = row({
+    title: "Theme",
+    description: "Pick one, or make your own.",
+    extra: h("div", { class: "t3plus-themes", role: "radiogroup", "aria-label": "Theme" }, [
+      ...THEMES.map((theme) => {
+        const canvas = h("canvas", { class: "t3plus-theme-art", width: "112", height: "63", "aria-hidden": "true" });
+        themeCanvases.set(theme, canvas);
+        return themeTile(theme.id, theme.label, canvas);
+      }),
+      themeTile(OWN_THEME, "Your own", h("span", { class: "t3plus-theme-art t3plus-theme-own", "aria-hidden": "true" }, [h("i"), h("i"), h("i")])),
+    ]),
+  });
+  function drawThemes() {
+    if (!drawTheme) return;
+    for (const [theme, canvas] of themeCanvases) {
+      const path = WALLPAPERS.find(({ id }) => id === theme.look.imageSource)?.path;
+      Promise.resolve(drawTheme(canvas, theme, path && assetUrl(path))).catch(() => {}); // a tile without its picture still works
+    }
+  }
 
   const colorInput = h("input", { type: "color", class: "t3plus-color", "aria-label": "Accent color" });
   colorInput.addEventListener("input", () => actions.previewAccent(colorInput.value));
@@ -282,6 +319,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
 
   const status = h("p", { class: "t3plus-status", role: "status", "aria-live": "polite" });
 
+  const intensityRow = row({ title: "Intensity", description: "How strongly the background shows.", control: [intensity.output, intensity.input] });
   const lookCard = h("div", { class: "t3plus-card" }, [
     row({
       title: "Background",
@@ -289,10 +327,13 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
       control: backgroundToggle,
       extra: preview,
     }),
+    themeRow,
     lookRow,
-    row({ title: "Intensity", description: "How strongly the background shows.", control: [intensity.output, intensity.input] }),
+    accentRow,
     imageRow,
     imageStyleRow,
+    ditherSizeRow,
+    intensityRow,
     status,
   ]);
 
@@ -360,9 +401,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const moreOptions = h("details", { class: "t3plus-settings-group" }, [
     h("summary", { class: "t3plus-settings-summary", text: "More options" }),
     h("div", { class: "t3plus-card" }, [
-      accentRow,
       row({ title: "Match colors", description: "The send button, Activity and switches take the theme's color.", control: matchToggle }),
-      ditherSizeRow,
       row({ title: "Glass", description: "See-through composer and cards.", control: glassToggle }),
       glassStrengthRow,
       // The desktop app always keeps the logo row (app.js syncCompactHeader).
@@ -630,7 +669,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   // Segments and wallpapers show their checked and keyboard-focused state
   // from attributes on the label. CSS read the radio with :has(input:checked)
   // before, and any :has() in dither-code's sheet made Chrome restyle more of T3.
-  const CHOICES = ".t3plus-segment, .t3plus-wallpaper";
+  const CHOICES = ".t3plus-segment, .t3plus-wallpaper, .t3plus-theme";
   const syncChoices = () => {
     for (const label of section.querySelectorAll(CHOICES)) syncAttr(label, "data-checked", label.querySelector("input")?.checked ? "" : null);
   };
@@ -641,17 +680,31 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   });
   section.addEventListener("focusout", (event) => event.target.closest?.(CHOICES)?.removeAttribute("data-focus-visible"));
 
+  /** Checks the current theme's tile, and shows the controls of a look of one's own only while it is one. */
+  let shown = null; // the settings on screen
+  function syncThemes() {
+    if (!shown) return;
+    const g = shown.composerGradient;
+    const current = ownOpen ? OWN_THEME : (themeOf(shown) ?? OWN_THEME);
+    for (const [value, input] of themeInputs) input.checked = value === current;
+    const own = current === OWN_THEME;
+    lookRow.hidden = intensityRow.hidden = !own;
+    imageRow.hidden = imageStyleRow.hidden = !own || g.mode !== "image";
+    accentRow.hidden = !own || g.mode === "image";
+    ditherSizeRow.hidden = !own || !g.dither;
+  }
+
   function update(state) {
     const { settings, image, imageUrl, message } = state;
+    shown = settings;
+    syncThemes();
+    drawThemes();
     if (!state.staleCopy) staleNotice.remove();
     else if (!staleNotice.isConnected) lookCard.before(staleNotice);
     if (state.staleCopy) setText(staleText, `T3 Code is now ${state.staleCopy.running}, but this copy was made from ${state.staleCopy.made}. To refresh it, run this in a terminal:`);
     const g = settings.composerGradient;
     backgroundToggle.setAttribute("aria-checked", String(g.enabled));
-    imageRow.hidden = g.mode !== "image";
-    imageStyleRow.hidden = g.mode !== "image";
     for (const [value, input] of Object.entries(imageStyleInputs)) input.checked = (g.dither ? g.ditherStyle : "smooth") === value;
-    accentRow.hidden = g.mode === "image";
 
     const usingUpload = g.imageSource === "upload" && image;
     thumb.style.backgroundImage = imageUrl ? `url("${imageUrl.replace(/"/g, '\\"')}")` : "";
@@ -678,7 +731,6 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     const look = g.mode === "image" ? "image" : g.dither ? g.ditherStyle : "smooth";
     for (const [value, input] of Object.entries(lookInputs)) input.checked = look === value;
     for (const [value, input] of Object.entries(ditherSizeInputs)) input.checked = g.ditherSize === value;
-    ditherSizeRow.hidden = !g.dither;
 
     glassToggle.setAttribute("aria-checked", String(settings.glass.enabled));
     glassStrength.set(settings.glass.strength);

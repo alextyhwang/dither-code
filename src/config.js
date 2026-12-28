@@ -290,6 +290,9 @@ export const WALLPAPERS = Object.freeze([
   { id: "aurora", label: "Aurora", path: "assets/wallpaper-aurora.svg" },
   { id: "contours", label: "Contours", path: "assets/wallpaper-contours.svg" },
   { id: "facets", label: "Facets", path: "assets/wallpaper-facets.svg" },
+  { id: "wave", label: "Wave", path: "assets/wallpaper-wave.webp" },
+  { id: "sunset", label: "Sunset", path: "assets/wallpaper-sunset.webp" },
+  { id: "planet", label: "Planet", path: "assets/wallpaper-planet.webp" },
 ].map(Object.freeze));
 export const IMAGE_SOURCES = Object.freeze([...WALLPAPERS.map(({ id }) => id), "upload"]);
 
@@ -318,6 +321,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     /** 0-100: how see-through the composer card is. */
     strength: 85,
   }),
+  /** The look someone made themselves, kept while a ready-made theme is on (themes.js): { composerGradient, glass }. */
+  ownLook: null,
   sidebar: Object.freeze({
     profiles: true,
     bots: true,

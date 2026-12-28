@@ -2,6 +2,14 @@
 
 Short history of dither-code releases (called t3+ before 0.32.0). Details live in README.md; plans in ROADMAP.md.
 
+## 0.33.0 (2026-12-28)
+
+- **Ready-made themes.** Settings now starts with five: Glow, Coral, Wave, Sunset and Planet. One click
+  sets the background, its pixels, the colors and the glass.
+- **Your own** opens the controls for the style, color, wallpaper, pixel size and strength. It starts from
+  the theme you had on, and the look you made is kept while you try the others.
+- Wave, Sunset and Planet are also in the wallpaper list, so they work with any pixel style.
+
 ## 0.32.0 (2026-12-28)
 
 - **t3+ is now called dither-code.** The name, the icon, the Settings entry and the terminal

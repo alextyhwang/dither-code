@@ -37,6 +37,7 @@ import { providerKind } from "./homeData.js";
 import { createDomWatcher } from "./domWatcher.js";
 import { createFloatingPreview } from "./floatingPreview.js";
 import { computeComposerTheme } from "./gradient.js";
+import { withTheme } from "./themes.js";
 import { parseHex, uiColors } from "./uiAccent.js";
 import { dataUrlToBlob, prepareImageFile } from "./imageStore.js";
 import { createProfileBar } from "./profileBar.js";
@@ -965,6 +966,8 @@ export function createT3Plus(deps) {
     previewIntensity: (intensity) => preview(gradient({ intensity })),
     setIntensity: (intensity) => persist(gradient({ intensity })),
     setDither: (dither) => persist(gradient({ dither })),
+    /** A ready-made theme (themes.js), or "own": the look one made before picking one. */
+    setTheme: (id) => persist((s) => withTheme(s, id)),
     setMatchColors: (matchColors) => persist(gradient({ matchColors })),
     setDitherSize: (ditherSize) => persist(gradient({ ditherSize })),
     setDitherStyle: (ditherStyle) => persist(gradient({ ditherStyle })),
@@ -1118,7 +1121,7 @@ export function createT3Plus(deps) {
       ? { environmentId: environmentId ?? key.slice(0, key.indexOf(":")), threadId: id }
       : null;
   }
-  const panel = createAppearancePanel(doc, actions, { assetUrl });
+  const panel = createAppearancePanel(doc, actions, { assetUrl, drawTheme: deps.backdropRenderer?.themeArt });
   const openUsage = () => {
     usageReader?.wantLimits();
     routerNavigate(win, "/usage");

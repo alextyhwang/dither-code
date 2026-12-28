@@ -30,7 +30,7 @@ with ZipFile(zip_path) as archive:
     prefix = next(n for n in archive.namelist() if n.endswith('/manifest.json')).rsplit('/', 1)[0]
     files = {n[len(prefix) + 1:]: archive.read(n) for n in archive.namelist() if n.startswith(prefix + '/')}
 manifest = json.loads(files['manifest.json'])
-for asset in ['wallpaper-aurora.svg', 'wallpaper-contours.svg', 'wallpaper-facets.svg']:
+for asset in ['wallpaper-aurora.svg', 'wallpaper-contours.svg', 'wallpaper-facets.svg', 'wallpaper-wave.webp', 'wallpaper-sunset.webp', 'wallpaper-planet.webp']:
     assert 'assets/' + asset in files
 
 feed = {'version': 1, 'environmentId': 'env1', 'bots': {

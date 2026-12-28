@@ -9,24 +9,12 @@ const percent = (value, fallback) => {
   return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : fallback;
 };
 
-/**
- * Returns a complete, valid settings object from anything read out of storage.
- * Unknown or invalid fields fall back to defaults, so a corrupt or older value
- * (including v1, which had only composerGradient) can never break the page.
- */
-export function normalizeSettings(raw) {
-  const source = isObject(raw) ? raw : {};
+/** The background and the glass from anything read out of storage. */
+function normalizeLook(source) {
   const g = isObject(source.composerGradient) ? source.composerGradient : {};
   const glass = isObject(source.glass) ? source.glass : {};
-  const sidebar = isObject(source.sidebar) ? source.sidebar : {};
-  const home = isObject(source.home) ? source.home : {};
-  const usagePage = isObject(source.usagePage) ? source.usagePage : {};
-  const routines = isObject(source.routines) ? source.routines : {};
-  const demo = isObject(source.demo) ? source.demo : {};
-
   const d = DEFAULT_SETTINGS;
   return {
-    version: d.version,
     composerGradient: {
       enabled: bool(g.enabled, d.composerGradient.enabled),
       mode: GRADIENT_MODES.includes(g.mode) ? g.mode : d.composerGradient.mode,
@@ -42,6 +30,27 @@ export function normalizeSettings(raw) {
       enabled: bool(glass.enabled, d.glass.enabled),
       strength: percent(glass.strength, d.glass.strength),
     },
+  };
+}
+
+/**
+ * Returns a complete, valid settings object from anything read out of storage.
+ * Unknown or invalid fields fall back to defaults, so a corrupt or older value
+ * (including v1, which had only composerGradient) can never break the page.
+ */
+export function normalizeSettings(raw) {
+  const source = isObject(raw) ? raw : {};
+  const sidebar = isObject(source.sidebar) ? source.sidebar : {};
+  const home = isObject(source.home) ? source.home : {};
+  const usagePage = isObject(source.usagePage) ? source.usagePage : {};
+  const routines = isObject(source.routines) ? source.routines : {};
+  const demo = isObject(source.demo) ? source.demo : {};
+
+  const d = DEFAULT_SETTINGS;
+  return {
+    version: d.version,
+    ...normalizeLook(source),
+    ownLook: isObject(source.ownLook) ? normalizeLook(source.ownLook) : null,
     sidebar: {
       profiles: bool(sidebar.profiles, d.sidebar.profiles),
       bots: bool(sidebar.bots, d.sidebar.bots),
