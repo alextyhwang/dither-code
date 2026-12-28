@@ -4,6 +4,7 @@ import {
   APPEARANCE_ROUTE,
   BOT_COLORS,
   BOT_SHAPES,
+  DEFAULT_BOT_MARKER,
   DITHER_SIZE_OPTIONS,
   DITHER_STYLE_OPTIONS,
   IMAGE_LIMITS,
@@ -170,16 +171,30 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     }),
   );
   const lookRow = row({
-    title: "Look",
-    description: "Choose the background look.",
+    title: "Style",
+    description: "Pixels, a smooth glow, or an image.",
     control: lookGroup,
+  });
+  // An image has its own pixel style, or none.
+  const imageStyleName = id("image-style");
+  const imageStyleInputs = {};
+  const imageStyleRow = row({
+    title: "Image pixels",
+    description: "Draw the image in pixels, or leave it smooth.",
+    control: h("div", { class: "t3plus-segmented", role: "radiogroup", "aria-label": "Image pixels" },
+      [...DITHER_STYLE_OPTIONS, { value: "smooth", label: "Smooth" }].map(({ value, label }) => {
+        const input = h("input", { type: "radio", name: imageStyleName, value: `image-${value}`, class: "t3plus-sr-only" });
+        input.addEventListener("change", () => input.checked && actions.setLook(value));
+        imageStyleInputs[value] = input;
+        return h("label", { class: "t3plus-segment" }, [input, h("span", { text: label })]);
+      })),
   });
   const ditherSizeRow = row({ title: "Pixel size", description: "Size of each dither dot, the same on every screen.", control: ditherSizeGroup });
   const intensity = slider("Intensity", (v) => actions.previewIntensity(v), (v) => actions.setIntensity(v));
 
   const glassToggle = switchButton("Glass composer", (on) => actions.setGlass(on));
   const glassStrength = slider("Glass strength", (v) => actions.previewGlassStrength(v), (v) => actions.setGlassStrength(v));
-  const glassStrengthRow = row({ title: "Glass composer", description: "How much of the background shows through the composer card.", control: [glassStrength.output, glassStrength.input] });
+  const glassStrengthRow = row({ title: "Glass strength", description: "How much of the background shows through.", control: [glassStrength.output, glassStrength.input] });
 
   const resetButton = button("Reset", () => actions.reset(), "t3plus-button-ghost");
   const exportButton = button("Export…", () => actions.exportSettings());
@@ -277,6 +292,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     lookRow,
     row({ title: "Intensity", description: "How strongly the background shows.", control: [intensity.output, intensity.input] }),
     imageRow,
+    imageStyleRow,
     status,
   ]);
 
@@ -288,7 +304,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     actions.setUsagePage("charts", on);
   };
   const homeToggle = switchButton("Usage graphs", setUsageGraphs);
-  const moreHomeToggle = switchButton("Usage widgets", setUsageGraphs);
+  const moreHomeToggle = switchButton("Usage widgets", (on) => actions.setHomeWidgets(on));
   const usageLimitsToggle = switchButton("Usage page limits", (on) => actions.setUsagePage("limits", on));
   const usageChartsToggle = switchButton("Usage page charts", (on) => actions.setUsagePage("charts", on));
   const compactToggle = switchButton("Compact sidebar header", (on) => actions.setSidebarFeature("compactHeader", on));
@@ -325,11 +341,11 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   ]);
   const configStatus = h("p", { class: "t3plus-status", role: "status", "aria-live": "polite" });
   const showCard = h("div", { class: "t3plus-card" }, [
-    row({ title: "Usage graphs", description: "Show usage graphs on Home and the Usage page.", control: homeToggle }),
-    row({ title: "Bot faces", description: "Show faces on threads marked as bots.", control: botsToggle }),
+    row({ title: "Usage graphs", description: "Limits, activity and spend, on the new-thread and Usage pages.", control: homeToggle }),
+    row({ title: "Bot faces", description: `Add ${DEFAULT_BOT_MARKER} to a thread's title to give it a face.`, control: botsToggle }),
     row({ title: "Profile tabs", description: "Show profile tabs above the thread list.", control: profilesToggle }),
     row({ title: "Title first", description: "Put thread titles above project and branch.", control: titleFirstToggle }),
-    row({ title: "Screenshot mode", description: "Use safe stand-ins. Shortcut Alt+Shift+D.", control: demoToggle }),
+    row({ title: "Screenshot mode", description: "Made-up names for screenshots. Usage numbers stay real. Alt+Shift+D.", control: demoToggle }),
   ]);
 
   const profileSourceRow = row({
@@ -344,7 +360,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("div", { class: "t3plus-card" }, [
       accentRow,
       ditherSizeRow,
-      row({ title: "Glass", description: "Turn the translucent composer card off.", control: glassToggle }),
+      row({ title: "Glass", description: "See-through composer and cards.", control: glassToggle }),
       glassStrengthRow,
       // The desktop app always keeps the logo row (app.js syncCompactHeader).
       desktop ? null : row({ title: "Compact sidebar header", description: "Hide the logo row and move the sidebar button up.", control: compactToggle }),
@@ -568,7 +584,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     projectsList.hidden = profileCount === 0;
   }
 
-  const profilesHint = h("p", { class: "t3plus-row-desc t3plus-profiles-hint", text: "Profiles appear here after you choose a source or publish a profile file." });
+  const profilesHint = h("p", { class: "t3plus-row-desc t3plus-profiles-hint", text: "Profile tabs show one group of projects at a time, such as Work or Personal. To start, choose Local override and paste a profile file." });
   const profilesGroup = h("details", { class: "t3plus-settings-group" }, [
     h("summary", { class: "t3plus-settings-summary", text: "Profiles" }),
     profilesHint,
@@ -597,9 +613,9 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("div", { class: "t3plus-section-header" }, [
       h("h2", { class: "t3plus-section-title", id: titleId }, ["dither-code", h("span", { class: "t3plus-badge", text: desktop ? "Desktop" : "Extension" })]),
     ]),
-    h("h3", { class: "t3plus-subsection-title", text: "LOOK" }),
+    h("h3", { class: "t3plus-subsection-title", text: "Look" }),
     lookCard,
-    h("h3", { class: "t3plus-subsection-title", text: "SHOW" }),
+    h("h3", { class: "t3plus-subsection-title", text: "Show" }),
     showCard,
     profilesGroup,
     routineGroup,
@@ -629,6 +645,8 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     const g = settings.composerGradient;
     backgroundToggle.setAttribute("aria-checked", String(g.enabled));
     imageRow.hidden = g.mode !== "image";
+    imageStyleRow.hidden = g.mode !== "image";
+    for (const [value, input] of Object.entries(imageStyleInputs)) input.checked = (g.dither ? g.ditherStyle : "smooth") === value;
     accentRow.hidden = g.mode === "image";
 
     const usingUpload = g.imageSource === "upload" && image;
@@ -673,7 +691,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     const usageNone = usageValues.every((value) => !value);
     const usageState = usageAll ? "true" : usageNone ? "false" : "mixed";
     homeToggle.setAttribute("aria-checked", usageState);
-    moreHomeToggle.setAttribute("aria-checked", usageState);
+    moreHomeToggle.setAttribute("aria-checked", String(settings.home.widgets));
     usageLimitsToggle.setAttribute("aria-checked", String(settings.usagePage.limits));
     usageChartsToggle.setAttribute("aria-checked", String(settings.usagePage.charts));
     compactToggle.setAttribute("aria-checked", String(settings.sidebar.compactHeader));
@@ -686,7 +704,12 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
       const count = config.profiles.length;
       setText(sourceSummary, `${CONFIG_SOURCES[config.source]?.summary}${when}: ${count} profile${count === 1 ? "" : "s"}. Server file: ${config.endpoint}`);
       setText(sourceDiagnostic, config.diagnostic ?? "");
-      sourceDiagnostic.hidden = !config.diagnostic;
+      // No server is set up, which is normal: nothing to warn about.
+      const noServer = !config.endpoint && config.local.use !== "local" && config.source === "none";
+      sourceSummary.hidden = noServer;
+      refreshButton.hidden = noServer;
+      projectsCard.hidden = noServer && !config.profiles.length;
+      sourceDiagnostic.hidden = !config.diagnostic || noServer;
       const errorsKey = config.errors.join("\n");
       if (sourceErrors.dataset.key !== errorsKey) {
         sourceErrors.dataset.key = errorsKey;

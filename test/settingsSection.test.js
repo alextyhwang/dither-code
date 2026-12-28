@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { STORAGE_KEYS, T3PLUS } from "../src/config.js";
-import { createApp, createDom, createFakeChromeStorage, settle, T3_APPEARANCE_HTML } from "./helpers.js";
+import { createApp, createDom, createFakeChromeStorage, settle, T3_APPEARANCE_HTML, sidebarHtml } from "./helpers.js";
 
 // T3's Settings sidebar, as on app.t3.codes (ui/sidebar.tsx menu items).
 const navItem = (path, label, active = false) => `
@@ -158,6 +158,22 @@ test("the merged Look keeps images, and Usage graphs reports mixed state", async
   assert.equal(allOn.home.widgets, true);
   assert.equal(allOn.usagePage.limits, true);
   assert.equal(allOn.usagePage.charts, true);
+  const widgets = panel.querySelector('[role="switch"][aria-label="Usage widgets"]');
+  widgets.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  await settle();
+  const widgetsOff = storage.area.data.get(STORAGE_KEYS.settings);
+  assert.deepEqual([widgetsOff.home.widgets, widgetsOff.usagePage.limits, widgetsOff.usagePage.charts], [false, true, true], "its own switch changes only itself");
+  assert.equal(graphs.getAttribute("aria-checked"), "mixed");
+  // An image keeps its own choice of pixels.
+  look("image").checked = true;
+  look("image").dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await settle();
+  look("image-smooth").checked = true;
+  look("image-smooth").dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await settle();
+  const image = storage.area.data.get(STORAGE_KEYS.settings).composerGradient;
+  assert.deepEqual([image.mode, image.dither, image.imageSource], ["image", false, "aurora"]);
+  assert.equal(look("image").checked, true);
   app.stop();
 });
 
@@ -172,6 +188,22 @@ test("empty optional settings groups stay hidden", async () => {
   const groups = [...panel.querySelectorAll(".t3plus-settings-group")];
   assert.equal(groups.find((group) => group.querySelector("summary")?.textContent === "Bots").hidden, true);
   assert.equal(groups.find((group) => group.querySelector("summary")?.textContent === "Routine groups").hidden, true);
-  assert.match(panel.textContent, /Profiles appear here after you choose a source/);
+  assert.match(panel.textContent, /To start, choose Local override/);
+  app.stop();
+});
+
+test("a new setup without profiles or a server gets no lone All tab and no warning", async () => {
+  const dom = createDom("/settings/appearance", `${SETTINGS_HTML}${sidebarHtml()}`);
+  const doc = dom.window.document;
+  const { app } = createApp(dom);
+  await app.start();
+  app.watcher.flush();
+  const bar = () => doc.getElementById(T3PLUS.profileBarId);
+  assert.ok(bar(), "a server is set up in this test setup");
+  app.state.loaded = { ...app.state.loaded, config: { ...app.state.loaded.config, profiles: [] }, source: "none", endpoint: "", diagnostic: "No feed folder is set" };
+  await app.actions.setGlass(true);
+  app.watcher.schedule();
+  app.watcher.flush();
+  assert.equal(bar(), null);
   app.stop();
 });

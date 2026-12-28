@@ -1708,6 +1708,10 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 }
 
 /* Mini sidebar, in T3's sidebar tokens. */
+@media (max-width: 480px) {
+  .t3plus-preview .t3plus-preview-sidebar { display: none; }
+  .t3plus-preview { grid-template-columns: minmax(0, 1fr); }
+}
 .t3plus-preview-sidebar {
   display: flex;
   flex-direction: column;

@@ -463,7 +463,10 @@ export function createT3Plus(deps) {
       }
     }
 
-    const slot = sidebar.profiles ? findProfileBarSlot(inner) : null;
+    // Nothing to choose between and no file to load one from: a lone "All" tab would only be in the way.
+    const { config, endpoint } = state.loaded;
+    const anyProfiles = config.profiles.length > 0 || Boolean(endpoint) || state.local.use === "local";
+    const slot = sidebar.profiles && anyProfiles ? findProfileBarSlot(inner) : null;
     if (!slot) {
       if (bar.element.isConnected) bar.element.remove();
       return;

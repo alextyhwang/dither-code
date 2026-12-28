@@ -13,6 +13,9 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
   keeps them in your browser. It works in the desktop app too. A usage feed still works and is only
   needed for history while T3 is closed.
 - The graphs under the composer no longer show a scroll bar.
+- **A much shorter settings page.** The look and five switches come first; everything else is folded
+  away below. Every setting you had is still there. A new install no longer shows a lone All tab with
+  a warning in the sidebar.
 - Usage page, Limits: Claude's monthly spend is left out like the other monthly limits, and a long
   account name no longer pushes the reset time out of its bar.
 - Bot threads can use `[[dither-code:bot:v1]]` in their title. `[[t3plus:bot:v1]]` still works.
