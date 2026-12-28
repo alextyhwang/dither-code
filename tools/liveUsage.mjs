@@ -5,7 +5,7 @@
 // Nothing is written to T3; dither-code settings live in a stub for this tab only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { FETCH_ENDPOINTS, HOME_FEED_ENDPOINT } from "../src/hosts.js";
+import { FETCH_ENDPOINTS } from "../src/hosts.js";
 import { STORAGE_KEYS } from "../src/config.js";
 import { connectCdp, parseArgs, wait } from "./cdp.mjs";
 
@@ -20,8 +20,8 @@ build loaded afterwards for a visual check.`);
 const args = parseArgs();
 for (const name of ["cdp", "target"]) assert.ok(args[name], `Missing --${name}`);
 
-// Without a home feed (src/personal.js FEED_BASE) the panels have no pool graph.
-const POOLS = HOME_FEED_ENDPOINT ? 2 : 0;
+// Claude and Codex: from the home feed, or without one from the page itself (src/pageUsage.js).
+const POOLS = 2;
 const feeds = {};
 for (const url of FETCH_ENDPOINTS) {
   const response = await fetch(url).catch(() => null);

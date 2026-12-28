@@ -2709,6 +2709,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
 [data-t3plus-limits-section] button[aria-label] > div:last-child > span:first-child { flex: 0 1 auto; min-width: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: none; } /* a long name gives way, not the reset */
 [data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(2) { font-weight: 500; }
 [data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(3) {
+  flex: none;
   font-size: 0.625rem;
   padding: 0 0.25rem;
   background: color-mix(in srgb, var(--background) 72%, transparent);

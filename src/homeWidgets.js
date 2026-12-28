@@ -153,6 +153,8 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       tip.show({ x: r.left + r.width / 2, top: r.top, bottom: r.bottom }, cellTips.get(cell));
       return;
     }
+    // Crossing the gap between two days keeps the last one's tooltip, so it does not blink.
+    if (target?.closest?.(".t3plus-w-heat")) return;
     const plot = target?.closest?.(".t3plus-w-plot");
     const hover = plot && plotHovers.get(plot);
     if (!hover) {

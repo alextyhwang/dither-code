@@ -12,7 +12,7 @@ frontend for the desktop app.
 This is the canonical repository for dither-code. Forks and improvements are welcome for noncommercial
 use. Please keep the `Required Notice` from [LICENSE](LICENSE) in every shared copy.
 
-![A short dither-code walkthrough showing the new-thread page and a thread](docs/images/demo.gif)
+![The four usage graphs under T3 Code's composer, then the pools, the activity heatmap and the limit bars up close](docs/images/demo.gif)
 
 <sub>The names and usage numbers in these pictures are made up. dither-code is not made by or affiliated
 with the T3 Code team.</sub>
