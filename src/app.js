@@ -37,6 +37,7 @@ import { providerKind } from "./homeData.js";
 import { createDomWatcher } from "./domWatcher.js";
 import { createFloatingPreview } from "./floatingPreview.js";
 import { computeComposerTheme } from "./gradient.js";
+import { parseHex, uiColors } from "./uiAccent.js";
 import { dataUrlToBlob, prepareImageFile } from "./imageStore.js";
 import { createProfileBar } from "./profileBar.js";
 import {
@@ -257,6 +258,7 @@ export function createT3Plus(deps) {
   function render() {
     state.imageUrl = resolveImageUrl();
     applyComposerTheme(doc, computeComposerTheme(state.settings, state.imageUrl));
+    syncUiAccent();
     if (panel.element.isConnected) renderPanel();
     else panelStale = true;
     watcher.schedule();
@@ -489,6 +491,38 @@ export function createT3Plus(deps) {
     return demoOn() ? demo.label(kind, value) : value;
   }
 
+  /** The picture behind the page: an upload's own data, or a bundled wallpaper's address. */
+  const backdropImage = () => (state.settings.composerGradient.imageSource === "upload" && state.image ? state.image.dataUrl : state.imageUrl);
+
+  // The send button, the Activity cells and dither-code's switches take the theme's color (uiAccent.js).
+  // The glow in "Theme" color is T3's primary already, so T3's own colors stay.
+  let uiAccentKey = "";
+  function paintUiAccent(colors) {
+    const root = doc.documentElement;
+    root.toggleAttribute(T3PLUS.uiAccentAttr, Boolean(colors));
+    for (const [name, value] of [["--t3plus-ui", colors?.color], ["--t3plus-ui-foreground", colors?.foreground]]) {
+      if (value) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+    }
+  }
+  function syncUiAccent() {
+    const g = state.settings.composerGradient;
+    const { mode } = computeComposerTheme(state.settings, state.imageUrl);
+    const dark = doc.documentElement.classList.contains("dark");
+    const src = mode === "image" ? backdropImage() : null;
+    const own = mode === "half-circle" ? parseHex(g.accent) : null;
+    const key = !g.matchColors ? "" : src ? `${dark}|${src.length}:${src.slice(-96)}` : own ? `${dark}|${g.accent}` : "";
+    if (key === uiAccentKey) return;
+    uiAccentKey = key;
+    if (!key) paintUiAccent(null);
+    else if (own) paintUiAccent(uiColors(own, dark));
+    else {
+      Promise.resolve(deps.backdropRenderer?.imageColor?.(src)).catch(() => null).then((rgb) => {
+        if (uiAccentKey === key) paintUiAccent(rgb ? uiColors(rgb, dark) : null);
+      });
+    }
+  }
+
   /** Feeds the canvas dither renderer: the conversation pane, or the Settings preview on the Appearance page. */
   function syncDither() {
     const renderer = deps.backdropRenderer;
@@ -510,7 +544,7 @@ export function createT3Plus(deps) {
     renderer.update({
       mode: g.dither ? theme.mode : null,
       settings: state.settings,
-      imageSrc: g.imageSource === "upload" && state.image ? state.image.dataUrl : state.imageUrl,
+      imageSrc: backdropImage(),
       host: pane ?? preview,
       cx: pane && Number.isFinite(anchor) ? anchor / 100 : 0.5,
       cy,
@@ -869,6 +903,7 @@ export function createT3Plus(deps) {
     // the composer was a moment before, then moved it on the next check.
     syncBackdropAnchor(doc);
     syncDither();
+    syncUiAccent(); // T3's light and dark switch
   }
 
   // Preview changes (slider drags, color picking) repaint without writing storage.
@@ -930,6 +965,7 @@ export function createT3Plus(deps) {
     previewIntensity: (intensity) => preview(gradient({ intensity })),
     setIntensity: (intensity) => persist(gradient({ intensity })),
     setDither: (dither) => persist(gradient({ dither })),
+    setMatchColors: (matchColors) => persist(gradient({ matchColors })),
     setDitherSize: (ditherSize) => persist(gradient({ ditherSize })),
     setDitherStyle: (ditherStyle) => persist(gradient({ ditherStyle })),
     setLook: (look) => persist(gradient(look === "smooth" ? { dither: false } : { dither: true, ditherStyle: look })),
@@ -1378,6 +1414,8 @@ export function createT3Plus(deps) {
       clearGlassMaterial(doc);
       syncBackdropHosts(doc, false);
       deps.backdropRenderer?.clear();
+      uiAccentKey = "";
+      paintUiAccent(null);
       const cleared = [...Object.keys(computeComposerTheme(state.settings, null).vars), "--t3plus-composer-x"].map((name) => [name, null]);
       applyComposerTheme(doc, { mode: null, glass: false, vars: Object.fromEntries(cleared) });
       if (objectUrl) win.URL.revokeObjectURL(objectUrl);

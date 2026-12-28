@@ -308,6 +308,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const usageLimitsToggle = switchButton("Usage page limits", (on) => actions.setUsagePage("limits", on));
   const usageChartsToggle = switchButton("Usage page charts", (on) => actions.setUsagePage("charts", on));
   const predictedResetsToggle = switchButton("Predicted resets", (on) => actions.setUsagePage("predictedResets", on));
+  const matchToggle = switchButton("Match colors", (on) => actions.setMatchColors(on));
   const compactToggle = switchButton("Compact sidebar header", (on) => actions.setSidebarFeature("compactHeader", on));
   const titleFirstToggle = switchButton("Title first", (on) => actions.setSidebarFeature("titleFirst", on));
   const demoToggle = switchButton("Screenshot mode", (on) => actions.setDemo(on));
@@ -360,6 +361,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("summary", { class: "t3plus-settings-summary", text: "More options" }),
     h("div", { class: "t3plus-card" }, [
       accentRow,
+      row({ title: "Match colors", description: "The send button, Activity and switches take the theme's color.", control: matchToggle }),
       ditherSizeRow,
       row({ title: "Glass", description: "See-through composer and cards.", control: glassToggle }),
       glassStrengthRow,
@@ -671,6 +673,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     themeButton.setAttribute("aria-pressed", String(g.accent === "theme"));
     // A color input cannot show "theme"; seed it with a neutral blue to pick from.
     if (doc.activeElement !== colorInput) colorInput.value = g.accent === "theme" ? "#6d7cff" : g.accent;
+    matchToggle.setAttribute("aria-checked", String(g.matchColors));
     intensity.set(g.intensity);
     const look = g.mode === "image" ? "image" : g.dither ? g.ditherStyle : "smooth";
     for (const [value, input] of Object.entries(lookInputs)) input.checked = look === value;

@@ -201,6 +201,7 @@ export const T3PLUS = Object.freeze({
   /** On <html> while screenshot mode covers T3's text. */
   demoAttr: "data-t3plus-demo",
   /** On <html> while the dither-code settings section is open. */
+  uiAccentAttr: "data-t3plus-ui",
   settingsAttr: "data-t3plus-settings",
   /** On <html> while T3's sidebar control is shown in the chat header (sidebar open). */
   controlInHeaderAttr: "data-t3plus-control-in-header",
@@ -304,6 +305,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     intensity: 45,
     imageSource: "sample",
     /** Draw the background as a real ordered dither (pixelated), like the bot avatars. */
+    /** T3's send button, the Activity cells and dither-code's switches take the theme's color (uiAccent.js). */
+    matchColors: true,
     dither: true,
     /** Dither cell size: "fine" (the bot avatars' pixel), "medium" or "large". */
     ditherSize: "medium",

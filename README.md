@@ -47,7 +47,8 @@ while T3 is closed, or to add Weather and Status cards, you can run a [usage fee
 
 A dithered glow sits behind a see-through composer. Pick Bayer, Grain or Spectrum pixels, a smooth
 gradient, one of the bundled Aurora, Contours and Facets wallpapers, or your own image. It follows
-your T3 theme color.
+your T3 theme color, or pick your own: the send button, the Activity cells and the switches then take
+that color, or the main color of your picture.
 
 ### Screenshot mode
 

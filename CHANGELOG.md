@@ -17,6 +17,8 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
   post. dither-code asks three public trackers for this while a graph is on screen, at most every 15
   minutes; README, Privacy says what they see, and Settings has a switch.
 - The graphs under the composer no longer show a scroll bar.
+- **The interface takes the theme's color.** The send button, the Activity cells and the switches follow the
+  glow's color, or the main color of your picture. Settings has a switch, **Match colors**.
 - **A much shorter settings page.** The look and five switches come first; everything else is folded
   away below. Every setting you had is still there. A new install no longer shows a lone All tab with
   a warning in the sidebar.

@@ -1,6 +1,7 @@
 import { DITHER_CELL_CSS, DITHER_STYLES, T3PLUS } from "./config.js";
 import { ditherRgbInPlace, GLOW_SHAPE, glowPixelArt, glowSpriteSpan } from "./ditherMath.js";
 import { imageScrim } from "./gradient.js";
+import { mainColor } from "./uiAccent.js";
 
 // Real ordered dither for the background, in the same pixel-art style as the
 // bot avatars. The glow (or image) is drawn once into a small canvas at
@@ -357,5 +358,17 @@ export function createBackdropRenderer({ win, doc, delayMs = 120, glowCache = nu
     timer = win.setTimeout(() => run(job, key, gen), lastKey && !recolor ? delayMs : 0);
   }
 
-  return { update, clear };
+  /** The main color of a picture as [r, g, b], or null for a grey one (uiAccent.js). */
+  async function imageColor(src) {
+    const img = await loadImage(src);
+    const canvas = doc.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 40;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return mainColor(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+  }
+
+  return { update, clear, imageColor };
 }

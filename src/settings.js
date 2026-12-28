@@ -34,6 +34,7 @@ export function normalizeSettings(raw) {
       intensity: percent(g.intensity, d.composerGradient.intensity),
       imageSource: IMAGE_SOURCES.includes(g.imageSource) ? g.imageSource : d.composerGradient.imageSource,
       dither: bool(g.dither, d.composerGradient.dither),
+      matchColors: bool(g.matchColors, d.composerGradient.matchColors),
       ditherSize: DITHER_SIZES.includes(g.ditherSize) ? g.ditherSize : d.composerGradient.ditherSize,
       ditherStyle: DITHER_STYLES.includes(g.ditherStyle) ? g.ditherStyle : d.composerGradient.ditherStyle,
     },

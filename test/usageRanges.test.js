@@ -39,12 +39,13 @@ test("every other range is picked, then the shown one again, without giving the 
 test("a T3 that is slow to switch is still put back on the range that was shown", async () => {
   const { dom, doc, on } = page();
   const slow = doc.querySelector("button");
-  slow.addEventListener("click", (event) => {
+  const switched = new Promise((resolve) => slow.addEventListener("click", (event) => {
     event.stopImmediatePropagation();
-    dom.window.setTimeout(() => { for (const b of doc.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === slow)); }, 90);
-  }, true);
+    dom.window.setTimeout(() => { for (const b of doc.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === slow)); resolve(); }, 90);
+  }, true));
   assert.equal(await preloadRanges(doc), false);
-  await new Promise((r) => dom.window.setTimeout(r, 200));
+  await switched; // T3 caught up late; now wait for the way back, however busy the computer is
+  for (let i = 0; i < 100 && on() !== "30 days"; i += 1) await new Promise((r) => dom.window.setTimeout(r, 20));
   assert.equal(on(), "30 days");
   dom.window.close();
 });

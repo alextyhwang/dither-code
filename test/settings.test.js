@@ -26,9 +26,11 @@ test("normalizeSettings keeps valid values and clamps intensity", () => {
     dither: true,
     ditherSize: "medium",
     ditherStyle: "bayer",
+    matchColors: true,
   });
   assert.equal(normalizeSettings({ composerGradient: { dither: false } }).composerGradient.dither, false);
   assert.equal(normalizeSettings({ composerGradient: { dither: "no" } }).composerGradient.dither, true);
+  assert.equal(normalizeSettings({ composerGradient: { matchColors: false } }).composerGradient.matchColors, false);
   assert.equal(normalizeSettings({ composerGradient: { intensity: -3 } }).composerGradient.intensity, 0);
 });
 
@@ -73,7 +75,7 @@ test("v1 settings (composerGradient only) upgrade with glass and sidebar default
   const v1 = { version: 1, composerGradient: { enabled: true, mode: "image", accent: "#112233", intensity: 40, imageSource: "upload" } };
   const result = normalizeSettings(v1);
   assert.equal(result.version, 3);
-  assert.deepEqual(result.composerGradient, { ...v1.composerGradient, dither: true, ditherSize: "medium", ditherStyle: "bayer" });
+  assert.deepEqual(result.composerGradient, { ...v1.composerGradient, dither: true, ditherSize: "medium", ditherStyle: "bayer", matchColors: true });
   assert.deepEqual(result.glass, { enabled: true, strength: 85 });
   assert.deepEqual(result.sidebar, { profiles: true, bots: true, compactHeader: true, titleFirst: true });
   assert.deepEqual(normalizeSettings({ glass: { enabled: "no", strength: 400 } }).glass, { enabled: true, strength: 100 });

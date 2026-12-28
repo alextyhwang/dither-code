@@ -1472,11 +1472,11 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 }
 
 .t3plus-switch[aria-checked="true"] {
-  background: var(--primary);
+  background: var(--t3plus-ui, var(--primary));
 }
 
 .t3plus-switch[aria-checked="mixed"] {
-  background: color-mix(in srgb, var(--primary) 58%, var(--input));
+  background: color-mix(in srgb, var(--t3plus-ui, var(--primary)) 58%, var(--input));
 }
 
 .t3plus-switch[aria-checked="mixed"] .t3plus-switch-thumb {
@@ -1671,7 +1671,7 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--primary) var(--t3plus-slider-progress, 50%),
+    var(--t3plus-ui, var(--primary)) var(--t3plus-slider-progress, 50%),
     var(--input) var(--t3plus-slider-progress, 50%)
   );
 }
@@ -1925,7 +1925,7 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 999px;
-  background: var(--primary, #3b82f6);
+  background: var(--t3plus-ui, var(--primary, #3b82f6));
 }
 
 /* Sidebar settings */
@@ -2282,6 +2282,14 @@ html[data-t3plus-backdrop] [data-chat-composer-overlay="true"].inset-0 [data-slo
    padding above replaces it. */
 [data-chat-composer-overlay="true"][data-t3plus-hero].inset-0::before {
   display: none !important;
+}
+
+/* The theme's color on T3's send button (uiAccent.js): T3's own variables, on
+   the composer only, so nothing else of T3's changes. */
+html[data-t3plus-ui] [data-chat-composer-surface="true"] {
+  --message-action: var(--t3plus-ui);
+  --message-action-foreground: var(--t3plus-ui-foreground);
+  --message-action-hover: color-mix(in srgb, var(--t3plus-ui) 88%, var(--foreground));
 }
 
 /* ---------- Home widgets ---------- */
@@ -2908,24 +2916,24 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
 }
 
 .t3plus-w-cell[data-level="1"] {
-  --t3plus-heat-color: var(--primary, #3b82f6);
+  --t3plus-heat-color: var(--t3plus-ui, var(--primary, #3b82f6));
   --t3plus-heat-mask: var(--t3plus-heat-mask-1);
-  background: color-mix(in oklab, var(--primary, #3b82f6) 10%, transparent);
+  background: color-mix(in oklab, var(--t3plus-ui, var(--primary, #3b82f6)) 10%, transparent);
 }
 .t3plus-w-cell[data-level="2"] {
-  --t3plus-heat-color: var(--primary, #3b82f6);
+  --t3plus-heat-color: var(--t3plus-ui, var(--primary, #3b82f6));
   --t3plus-heat-mask: var(--t3plus-heat-mask-2);
-  background: color-mix(in oklab, var(--primary, #3b82f6) 14%, transparent);
+  background: color-mix(in oklab, var(--t3plus-ui, var(--primary, #3b82f6)) 14%, transparent);
 }
 .t3plus-w-cell[data-level="3"] {
-  --t3plus-heat-color: var(--primary, #3b82f6);
+  --t3plus-heat-color: var(--t3plus-ui, var(--primary, #3b82f6));
   --t3plus-heat-mask: var(--t3plus-heat-mask-3);
-  background: color-mix(in oklab, var(--primary, #3b82f6) 18%, transparent);
+  background: color-mix(in oklab, var(--t3plus-ui, var(--primary, #3b82f6)) 18%, transparent);
 }
 .t3plus-w-cell[data-level="4"] {
-  --t3plus-heat-color: var(--primary, #3b82f6);
+  --t3plus-heat-color: var(--t3plus-ui, var(--primary, #3b82f6));
   --t3plus-heat-mask: var(--t3plus-heat-mask-4);
-  background: color-mix(in oklab, var(--primary, #3b82f6) 22%, transparent);
+  background: color-mix(in oklab, var(--t3plus-ui, var(--primary, #3b82f6)) 22%, transparent);
 }
 .t3plus-w-cell[data-future] {
   background: transparent;
@@ -3022,7 +3030,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   width: 6px;
   height: 6px;
   flex: none;
-  background: var(--primary, #3b82f6);
+  background: var(--t3plus-ui, var(--primary, #3b82f6));
 }
 .t3plus-st-item[data-state="off"] .t3plus-st-dot {
   background: transparent;
