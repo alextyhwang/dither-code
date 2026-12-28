@@ -545,7 +545,7 @@ test("hover: a T3-style tooltip for heatmap days and chart points, a crosshair, 
   } finally {
     app.stop();
   }
-  assert.equal(doc.getElementById("t3plus-tip"), null, "removed when t3+ stops");
+  assert.equal(doc.getElementById("t3plus-tip"), null, "removed when dither-code stops");
 });
 
 test("tooltip skips null rows instead of exposing a literal null", () => {

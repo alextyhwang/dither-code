@@ -1,4 +1,4 @@
-// Updates for an unpacked t3+. `npx t3plus` replaces the files in the
+// Updates for an unpacked dither-code. `npx dither-code` replaces the files in the
 // extension folder; the browser keeps running the old version until the
 // extension reloads. The worker compares the manifest on disk with the
 // running one every minute and reloads when the files are newer. Open T3 tabs
@@ -61,7 +61,7 @@ function showReloadNotice({ doc, reload }) {
   notice.setAttribute("role", "status");
   notice.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483646;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:999px;border:1px solid var(--border,#8884);background:var(--popover,var(--background,#fff));color:var(--foreground,#171717);font:13px/1.4 system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px #0003";
   const text = doc.createElement("span");
-  text.textContent = "t3+ was updated. Reload to use the new version.";
+  text.textContent = "dither-code was updated. Reload to use the new version.";
   const button = doc.createElement("button");
   button.type = "button";
   button.textContent = "Reload";

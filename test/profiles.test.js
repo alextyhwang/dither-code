@@ -115,7 +115,7 @@ test("profile bar mounts under the fixed header, filters on click, and restores 
   assert.equal(tabs[0].getAttribute("aria-pressed"), "true");
   assert.equal(visibleThreadKeys(doc).length, 5);
 
-  // Clicking T3's own row is how t3+ navigates; record it, and do what T3's
+  // Clicking T3's own row is how dither-code navigates; record it, and do what T3's
   // router would: change the URL and move aria-current to the new row.
   const opened = [];
   const navigate = (key) => {

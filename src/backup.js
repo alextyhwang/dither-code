@@ -1,6 +1,6 @@
 import { STORAGE_KEYS } from "./config.js";
 
-// Keeping t3+ settings across reinstalls and new versions.
+// Keeping dither-code settings across reinstalls and new versions.
 //
 // 1. The manifest pins the extension's public key, so every build has the same
 //    extension ID, wherever it is unpacked. chrome.storage belongs to that ID.
@@ -65,7 +65,7 @@ function writePageBackup(page, data) {
 
 /**
  * Fresh install (keys missing locally): restore them from Chrome Sync, then
- * from the page copy, before t3+ reads its settings. Returns the restored keys.
+ * from the page copy, before dither-code reads its settings. Returns the restored keys.
  */
 export async function restoreBackups(local, { sync = null, page = null } = {}) {
   const fromSync = await restoreFromSync(local, sync).catch(() => []);
@@ -79,7 +79,7 @@ export async function restoreBackups(local, { sync = null, page = null } = {}) {
 
 /**
  * Fresh install (nothing local yet): copy what Chrome Sync kept into local
- * storage before t3+ reads its settings. Returns the restored keys.
+ * storage before dither-code reads its settings. Returns the restored keys.
  */
 export async function restoreFromSync(local, sync) {
   if (!sync) return [];
@@ -168,9 +168,9 @@ export async function exportAll(local, version) {
 
 /** Restores a backup file. Only known keys are written. Returns the written keys. */
 export async function importAll(local, backup) {
-  if (!backup || backup.app !== "t3plus" || !backup.data || typeof backup.data !== "object") throw new Error("Not a t3+ backup file.");
+  if (!backup || backup.app !== "t3plus" || !backup.data || typeof backup.data !== "object") throw new Error("Not a dither-code backup file.");
   const write = Object.fromEntries(Object.entries(backup.data).filter(([k]) => EXPORTED_KEYS.includes(k)));
-  if (!Object.keys(write).length) throw new Error("The backup has no t3+ settings in it.");
+  if (!Object.keys(write).length) throw new Error("The backup has no dither-code settings in it.");
   await local.set(write);
   return Object.keys(write);
 }

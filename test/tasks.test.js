@@ -352,7 +352,7 @@ test("a new Assistant draft paints the cached board at once, revalidates it, and
 });
 
 test("content.css uses :has() only in the title-first sidebar row rules", async () => {
-  // Every :has() in t3+'s sheet, even one for t3+'s own settings panel, made
+  // Every :has() in dither-code's sheet, even one for dither-code's own settings panel, made
   // Chrome restyle several times more of T3 on a thread switch (live T3,
   // 2026-12-10: 105k elements against 17k for T3 alone over 8 switches).
   // State that CSS would read with :has() goes on an attribute instead.

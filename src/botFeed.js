@@ -15,7 +15,7 @@ import { environmentFromKey, threadIdFromKey } from "./threadKey.js";
 // `threads` lists the active top-level threads of the bots' projects (the
 // Assistant group's data for rows T3 is not showing, and sub-thread counts).
 // `routine: true` marks a thread listed in t3plus.json's `routines` (the
-// publisher reads that list; a schedule alone is not enough): t3+ shows
+// publisher reads that list; a schedule alone is not enough): dither-code shows
 // it with the bots, under Routines, named by `title` (its schedule's). lastRun
 // is "ok" or "failed"; paused means the thread has schedules and none is on.
 // projectTitle is the project's T3 title (the name of the routine's group).

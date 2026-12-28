@@ -1,6 +1,6 @@
 // Renders the T3-shaped harness fixture in headless Chrome and saves PNGs to
 // harness/out/. The fixture copies T3's own layout so each screenshot shows
-// how small the t3+ overlay is. Run `npm run build` first.
+// how small the dither-code overlay is. Run `npm run build` first.
 //   CHROME=path/to/chrome node harness/screenshot.mjs
 // Output is 2000x1438 (1333x959 CSS px at 1.5x), the size of the reference
 // T3 screenshot, so the two can be compared side by side.
@@ -138,7 +138,7 @@ const feed = withAssistantIds(JSON.stringify({
   },
   // The bot's project's active threads (Assistant group): sub-thread counts, and
   // "Book the team offsite venue", which sits in T3's collapsed Working shelf
-  // (no row on the page), so t3+ draws it.
+  // (no row on the page), so dither-code draws it.
   environmentId: "env1",
   threads: {
     o1: { title: "Draft the release notes", projectId: "p-ops", status: "working", children: 3 },
@@ -170,7 +170,7 @@ const scenarios = {
   "4-composer-image-glass": { path: "/env1/a1", seed: settings({ background: true, mode: "image", intensity: 60, imageSource: "sample" }), config, bots },
   // Server t3plus.json unreachable: only All plus the tiny "!" diagnostic.
   "5-config-unavailable": { path: "/env1/a1", seed: settings(), bots },
-  // Settings -> Appearance with the t3+ section (where bot icon/accent/label are set).
+  // Settings -> Appearance with the dither-code section (where bot icon/accent/label are set).
   // T3's Usage page chart with the dithered fill painted under T3's own SVG.
   "8-usage-page": { path: "/usage", seed: settings(), config, bots },
   // Assistant group: the ops bot heads its project's active threads; the Worker: thread and the settled thread stay put.
@@ -180,7 +180,7 @@ const scenarios = {
   "10b-assistant-tasks-light-compact": { path: "/env1/o1", seed: settings(), config, bots, group: true, tasks: true, light: true, width: 960 },
   "9b-assistant-group-collapsed": { path: "/env1/a1", seed: { ...settings(), sidebar: { profiles: true, bots: true, titleFirst: true } }, config, bots, group: true, groupView: { assistant: false } },
   "6-settings-appearance": { path: "/settings/appearance", seed: settings({ background: true, mode: "half-circle" }), config, bots, height: 2100 },
-  // T3-shaped browser surface with the t3+ compact/expanded presentation.
+  // T3-shaped browser surface with the dither-code compact/expanded presentation.
   // docs/floating-preview-{compact,expanded}.png are copies of these two.
   "10-floating-browser-preview-compact": { path: "/env1/preview-lab", seed: settings(), preview: "compact" },
   "10-floating-browser-preview-expanded": { path: "/env1/preview-lab", seed: settings(), preview: "expanded" },

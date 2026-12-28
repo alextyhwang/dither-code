@@ -1,5 +1,5 @@
 /*
- * t3+ content styles. Injected by the manifest (exempt from page CSP).
+ * dither-code content styles. Injected by the manifest (exempt from page CSP).
  *
  * Selectors mirror src/config.js:
  *   [data-workspace-area="conversation"]          T3's conversation pane: hosts the backdrop layer
@@ -271,7 +271,7 @@ html[data-t3plus-glow-wide][data-t3plus-dithered="half-circle"][data-t3plus-back
 /* ---------- Glass composer ---------- */
 
 /* Current T3: the shell's ::before is already a glass layer driven by these
-   variables. t3+ tunes them instead of painting a second surface. */
+   variables. dither-code tunes them instead of painting a second surface. */
 html[data-t3plus-glass] [data-slot="composer-shell"] {
   --glass-opacity: var(--t3plus-glass-opacity, 52%);
   --glass-blur: var(--t3plus-glass-blur, 18px);
@@ -324,7 +324,7 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
 
 /* ---------- Sidebar: profile filtering ---------- */
 
-/* Rows t3+ hides for the active profile also carry `hidden`, which T3's own
+/* Rows dither-code hides for the active profile also carry `hidden`, which T3's own
    keyboard tree skips; this rule beats any display utility on the <li>. */
 [data-t3plus-filtered][hidden] {
   display: none !important;
@@ -480,7 +480,7 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
      [avatar]  Bot name ................ time/status
                Workload or next scheduled update, clamped to the lines
                T3's row already has
-   T3 still owns the row and its height: t3+ only hides the project/pin,
+   T3 still owns the row and its height: dither-code only hides the project/pin,
    branch and provider icons, swaps the title text for its workload,
    and adds one avatar element. */
 [data-t3plus-bot] {
@@ -524,7 +524,7 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
    below), and bots.js copies them to the row's data-t3plus-bot-tone. A
    thread that has been seen recedes to 75% (font-normal) until it is
    hovered, focused or open; the slim variant uses secondary-label shades;
-   failed threads are 95%. No :has() here or anywhere t3+ styles T3's page:
+   failed threads are 95%. No :has() here or anywhere dither-code styles T3's page:
    each one made Chrome restyle far more of T3 on every thread switch. */
 [data-t3plus-bot-tone~="normal"] [data-t3plus-bot-top]::before {
   font-weight: 400;
@@ -679,7 +679,7 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
 }
 
 /* T3's thread hover card: the same face and clean name instead of the raw
-   "[[t3plus:bot:v1]] ..." title (T3's text-xs font-medium title line). */
+   "[[dither-code:bot:v1]] ..." title (T3's text-xs font-medium title line). */
 [data-t3plus-bot-hover] {
   display: flex !important;
   align-items: center;
@@ -2229,7 +2229,7 @@ li[data-t3plus-group="header"] [data-t3plus-bot-title] {
 /* On the new-thread page T3 fills the conversation pane with a full-size
    child that has its own opaque bg-background (in a thread that child is
    transparent), which covered the glow layer. Let the pane's own background
-   (and the t3+ layer above it) show through. */
+   (and the dither-code layer above it) show through. */
 html[data-t3plus-backdrop] [data-workspace-area="conversation"] > .bg-background {
   background-color: transparent !important;
 }
@@ -2947,7 +2947,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   line-height: 1rem;
   cursor: default;
 }
-/* Up is T3's theme blue, like the rest of t3+'s home; down stays red. */
+/* Up is T3's theme blue, like the rest of dither-code's home; down stays red. */
 .t3plus-st-dot {
   width: 6px;
   height: 6px;
@@ -3134,7 +3134,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
 
 /* ---------- Compact sidebar header ---------- */
 
-/* T3's logo row, marked by t3+ (findLogoRow: the home link's outermost wrapper
+/* T3's logo row, marked by dither-code (findLogoRow: the home link's outermost wrapper
    that holds nothing else). Never match by :has(home link) on sidebar-inner's
    children: T3 can wrap the whole sidebar in one child, which would hide it all. */
 html[data-t3plus-compact-sidebar] [data-t3plus-logo-row] {
@@ -3388,10 +3388,10 @@ html li[data-t3plus-group="item"] > [data-sidebar-row][role="button"]:not([data-
   font-size: 0 !important;
 }
 
-/* ---------- t3+ settings section ----------
-   While the t3+ entry is open, T3's sections on the current settings page are
-   hidden, the t3+ panel shows alone, and T3's own active nav item and
-   breadcrumb defer to t3+. */
+/* ---------- dither-code settings section ----------
+   While the dither-code entry is open, T3's sections on the current settings page are
+   hidden, the dither-code panel shows alone, and T3's own active nav item and
+   breadcrumb defer to dither-code. */
 html[data-t3plus-settings] [data-settings-page-scroll] > div > :not(#t3plus-appearance) {
   display: none !important;
 }
@@ -3406,7 +3406,7 @@ html[data-t3plus-settings] nav[aria-label="Settings breadcrumb"] li[aria-current
   font-size: 0 !important;
 }
 html[data-t3plus-settings] nav[aria-label="Settings breadcrumb"] li[aria-current="page"]::after {
-  content: "t3+";
+  content: "dither-code";
   font-size: 0.875rem;
 }
 html[data-t3plus-settings] #t3plus-appearance {

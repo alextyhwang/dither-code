@@ -62,7 +62,7 @@ async function buildDesktop() {
   await cp(join(root, "tools/desktop/stamp.mjs"), join(out, "stamp.mjs"));
   await cp(join(root, "docs/desktop.md"), join(out, "README.md"));
   await cp(join(root, "LICENSE"), join(out, "LICENSE"));
-  console.log(`t3+: built ${out}`);
+  console.log(`dither-code: built ${out}`);
   await buildExtension();
   await buildInstaller({ desktop: await readFolder(payload), browser: await readFolder(dist) });
 }
@@ -91,7 +91,7 @@ async function buildInstaller(sets) {
     logLevel: "info",
     define: { __T3PLUS_INSTALLER__: "true", __T3PLUS_FILES__: JSON.stringify(pack(sets)) },
   });
-  console.log(`t3+: built ${outfile}`);
+  console.log(`dither-code: built ${outfile}`);
 }
 
 async function buildExtension() {
@@ -99,7 +99,7 @@ async function buildExtension() {
   await mkdir(dist, { recursive: true });
   await copyStatic();
   await esbuild.build(options);
-  console.log(`t3+: built ${dist}`);
+  console.log(`dither-code: built ${dist}`);
 }
 
 if (process.argv.includes("--desktop")) {
@@ -116,7 +116,7 @@ if (process.argv.includes("--watch")) {
     plugins: [{ name: "static", setup: (build) => build.onEnd(() => copyStatic()) }],
   });
   await ctx.watch();
-  console.log("t3+: watching for changes");
+  console.log("dither-code: watching for changes");
 } else {
   await buildExtension();
 }

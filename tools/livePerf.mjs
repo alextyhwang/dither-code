@@ -1,24 +1,24 @@
-// What t3+ costs a real T3 tab, in an agent-owned tab of General agent Chrome.
+// What dither-code costs a real T3 tab, in an agent-owned tab of General agent Chrome.
 // The harness (harness/perf.mjs) measures a small fixture; this measures T3's
 // own page with its real sidebar, ticking status times and running threads.
 //
-// Each run reloads the tab, waits for T3's sidebar, then (t3+ runs only) loads
+// Each run reloads the tab, waits for T3's sidebar, then (dither-code runs only) loads
 // the built dist/ the way tools/liveRows.mjs does: content.css plus content.js
 // with an in-memory chrome.* stub fed by the real read-only feeds. It then
 // measures `--seconds` of the page left alone: Chrome's main-thread metrics,
-// the CPU time sampled under content.js (by function), t3+'s observer
-// callbacks, and V8 call counts of t3+'s main functions. Runs alternate bare
-// and t3+; medians are printed. Nothing is written to T3.
+// the CPU time sampled under content.js (by function), dither-code's observer
+// callbacks, and V8 call counts of dither-code's main functions. Runs alternate bare
+// and dither-code; medians are printed. Nothing is written to T3.
 //
 //   npm run build
 //   node tools/livePerf.mjs --cdp http://127.0.0.1:9334 --target <tab> [--runs 3] [--seconds 20] [--url <T3 page>] [--switch <row key>] [--out file.json]
 // --switch <the --url thread's sidebar row key>: instead of idling, switch 8
 // times between that thread and the new-thread page; --switch <key>,<other
 // thread's key> switches between the two threads. --selectors [n] adds
-// Chrome's CSS selector stats (t3+'s n costliest rules) and elements
+// Chrome's CSS selector stats (dither-code's n costliest rules) and elements
 // restyled; --css-only loads only content.css; --hidden minimizes the tab's
 // window for the window (a background tab). --settings '<json>' merges into
-// t3+'s stored settings (e.g. '{"home":{"widgets":false}}') to switch features off.
+// dither-code's stored settings (e.g. '{"home":{"widgets":false}}') to switch features off.
 // --js <file> loads another build of content.js (A/B runs). --setup, --probe,
 // --forced and --root-writes are described where they are handled below.
 import assert from "node:assert/strict";
@@ -65,7 +65,7 @@ const STUB = `(() => {
       async remove(key) { for (const k of [].concat(key)) mem.delete(k); } },
       onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f) } },
   };
-  // Observers t3+ creates from here on report their callbacks and records.
+  // Observers dither-code creates from here on report their callbacks and records.
   const counts = (window.__t3plusPerf = { callbacks: 0, records: 0, created: 0 });
   const MO = window.MutationObserver;
   window.MutationObserver = class extends MO {
@@ -149,7 +149,7 @@ async function run(withT3plus) {
       proto.removeProperty = function (name) { if (this === root.style && this.getPropertyValue(name) !== "") bump("style -" + name); return remove.call(this, name); };
       new MutationObserver((records) => { for (const r of records) if (r.attributeName !== "style") bump("attr " + r.attributeName); }).observe(root, { attributes: true });
     })(); 0`);
-    // --forced: times t3+'s layout reads (getBoundingClientRect, offset*, client*,
+    // --forced: times dither-code's layout reads (getBoundingClientRect, offset*, client*,
     // scroll*) by calling function; a slow one paid for a forced style and layout.
     // Read with --probe "window.__forced".
     if (args.forced) await evaluate(`(() => {
@@ -174,7 +174,7 @@ async function run(withT3plus) {
         }
       }
     })(); 0`);
-    // --setup <expr>: evaluated before t3+ loads (counters, observers), read back with --probe.
+    // --setup <expr>: evaluated before dither-code loads (counters, observers), read back with --probe.
     if (args.setup) await evaluate(`${args.setup}; 0`);
     if (!args["css-only"]) await evaluate(`${js}\n;0\n//# sourceURL=${SCRIPT_URL}`);
     await sleep(5000);
@@ -324,7 +324,7 @@ try {
   for (let i = 0; i < runs; i += 1) {
     bare.push(await run(false));
     ours.push(await run(true));
-    console.error(`run ${i + 1}/${runs}: bare ${bare.at(-1).browser.TaskDuration} ms, t3+ ${ours.at(-1).browser.TaskDuration} ms, t3+ script ${ours.at(-1).t3plusScript.ms} ms`);
+    console.error(`run ${i + 1}/${runs}: bare ${bare.at(-1).browser.TaskDuration} ms, dither-code ${ours.at(-1).browser.TaskDuration} ms, dither-code script ${ours.at(-1).t3plusScript.ms} ms`);
   }
 } finally {
   // Leave the tab as T3 alone.
@@ -333,15 +333,15 @@ try {
 }
 const summary = { seconds, runs, bare: merge(bare.map(({ selectors, allTop, ...o }) => o)), t3plus: merge(ours.map(({ selectors, allTop, ...o }) => o)), ...(args.probe ? { probe: { bare: bare.map((o) => o.probe), t3plus: ours.map((o) => o.probe) } } : {}), t3plusTop: ours.map((o) => o.t3plusScript.top) };
 if (args["all-top"]) {
-  // Functions whose median self time grew most with t3+ (any script, T3's included).
+  // Functions whose median self time grew most with dither-code (any script, T3's included).
   const names = new Set([...bare, ...ours].flatMap((o) => Object.keys(o.allTop)));
   summary.allTopDiff = [...names]
     .map((name) => [name, Math.round(median(ours.map((o) => o.allTop[name] ?? 0)) - median(bare.map((o) => o.allTop[name] ?? 0)))])
     .sort((a, b) => b[1] - a[1]).slice(0, 25);
 }
 if (args.selectors) {
-  // t3+'s rules are those of the style sheet whose selectors name t3+ most
-  // often (the injected one); averaged over the t3+ runs.
+  // dither-code's rules are those of the style sheet whose selectors name dither-code most
+  // often (the injected one); averaged over the dither-code runs.
   const ownSheet = (bySelector) => {
     const counts = new Map();
     for (const [sel, e] of Object.entries(bySelector)) if (sel.includes("t3plus")) counts.set(e.sheet, (counts.get(e.sheet) ?? 0) + 1);

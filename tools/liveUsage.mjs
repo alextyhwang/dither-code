@@ -2,7 +2,7 @@
 // General agent Chrome. T3 changes this page's markup without notice, and unit
 // fixtures cannot see that: run it before shipping a change to usagePage.js,
 // usageDither.js or their CSS, on app.t3.codes and nightly.app.t3.codes.
-// Nothing is written to T3; t3+ settings live in a stub for this tab only.
+// Nothing is written to T3; dither-code settings live in a stub for this tab only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { FETCH_ENDPOINTS, HOME_FEED_ENDPOINT } from "../src/hosts.js";

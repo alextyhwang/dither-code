@@ -43,7 +43,7 @@ const STATUS = {
   services: [
     { id: "t3", label: "T3 server", up: true, ms: 1 },
     { id: "immich", label: "Immich", up: false, ms: null },
-    { id: "feeds", label: "t3+ feeds", up: true, ms: null },
+    { id: "feeds", label: "dither-code feeds", up: true, ms: null },
   ],
 };
 
@@ -122,7 +122,7 @@ test("the home grid adds the Weather and Status cards when the feed has them", (
   assert.equal(status.querySelector(".t3plus-w-pool-head .t3plus-w-big-num").textContent, "2/3");
   assert.equal(status.querySelector(".t3plus-w-next").textContent, "2/3 devices online");
   const items = (sel) => [...status.querySelectorAll(`${sel} .t3plus-st-item`)].map((r) => [r.dataset.state, r.textContent]);
-  assert.deepEqual(items(".t3plus-st-grid:not(.t3plus-st-devices)"), [["up", "T3 server"], ["down", "Immich"], ["up", "t3+ feeds"]]);
+  assert.deepEqual(items(".t3plus-st-grid:not(.t3plus-st-devices)"), [["up", "T3 server"], ["down", "Immich"], ["up", "dither-code feeds"]]);
   assert.deepEqual(items(".t3plus-st-devices"), [["up", "desktop"], ["up", "MacBook Pro"], ["off", "server"]]);
   assert.ok([...status.querySelectorAll(".t3plus-st-item")].every((el) => el.classList.contains("t3plus-w-tip-target")), "details are in the tooltip");
   assert.doesNotMatch(status.textContent, /uptime/i);

@@ -20,7 +20,7 @@ const SETTINGS_HTML = `
 const click = (dom, el) => el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
 const navButton = (doc) => doc.querySelector("[data-t3plus-settings-nav]");
 
-test("t3+ has its own Settings entry after Appearance and opens as its own section", async () => {
+test("dither-code has its own Settings entry after Appearance and opens as its own section", async () => {
   const dom = createDom("/settings/appearance", SETTINGS_HTML);
   const doc = dom.window.document;
   const { app } = createApp(dom);
@@ -28,7 +28,7 @@ test("t3+ has its own Settings entry after Appearance and opens as its own secti
 
   const button = navButton(doc);
   assert.ok(button, "nav entry inserted");
-  assert.equal(button.textContent, "t3+");
+  assert.equal(button.textContent, "dither-code");
   const items = [...doc.querySelectorAll("#nav > li")];
   assert.equal(items.indexOf(button.closest("li")), 2, "right after Appearance");
   assert.equal(button.className, doc.querySelector('[data-settings-section="/settings/appearance"]').className, "copies T3's classes");
@@ -41,7 +41,7 @@ test("t3+ has its own Settings entry after Appearance and opens as its own secti
   assert.ok(doc.documentElement.hasAttribute(T3PLUS.settingsAttr));
   assert.equal(button.getAttribute("data-active"), "true");
 
-  // A T3 settings link closes t3+ (T3 then navigates as usual).
+  // A T3 settings link closes dither-code (T3 then navigates as usual).
   click(dom, doc.querySelector('[data-settings-section="/settings/chat"]'));
   assert.equal(doc.getElementById(T3PLUS.panelId), null);
   assert.ok(!doc.documentElement.hasAttribute(T3PLUS.settingsAttr));
@@ -108,7 +108,7 @@ test("settings saved by v0.14 load unchanged, and Title first is turned on once 
   app.stop();
 });
 
-test("the toolbar icon's #t3plus link opens the t3+ section once", async () => {
+test("the toolbar icon's #t3plus link opens the dither-code section once", async () => {
   const dom = createDom("/settings/appearance#t3plus", SETTINGS_HTML);
   const doc = dom.window.document;
   const { app } = createApp(dom);

@@ -51,7 +51,7 @@ export async function fakeApp({ platform, place, name, version, client = CLIENT,
   return path;
 }
 
-/** t3+'s files as install.mjs carries them. */
+/** dither-code's files as install.mjs carries them. */
 export function fakePayload(version, files = { "content.js": "void 0;", "content.css": "b{}" }) {
   const listing = JSON.stringify({ name: "t3plus", version, files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, sha256(text)])) });
   return new Map([["files.json", Buffer.from(listing)], ...Object.entries(files).map(([name, text]) => [name, Buffer.from(text)])]);

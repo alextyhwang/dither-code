@@ -141,7 +141,7 @@ test("bot feed: threads and thread state are parsed with safe defaults", () => {
 test("the Assistant heads its project's inbox threads, other bots follow, and the rest stays in the inbox or shelves", () => {
   const { scan, bots } = scanOf(Object.values(ROWS));
   const plan = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, routeKey: "env1:x1" });
-  assert.equal(plan.header.thread, null, "the Assistant's row is t3+'s");
+  assert.equal(plan.header.thread, null, "the Assistant's row is dither-code's");
   assert.equal(plan.header.key, "env1:bot1", "keyed by the old bot's id, so its face and profiles carry over");
   assert.equal(plan.header.label, "Dispatcher");
   assert.equal(plan.header.status, "working", "from its threads");
@@ -151,7 +151,7 @@ test("the Assistant heads its project's inbox threads, other bots follow, and th
   assert.equal(plan.workingItems[0].children, 3);
   assert.equal(plan.workingItems[1].thread.parent, "shelf:working", "T3's Working copy stays in Working");
   assert.deepEqual(keys(plan.routines), ["env1:bot2"], "every other bot row is a routine");
-  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1", "env1:bot2"], "the old bot thread's row is hidden, and so is T3's row of a routine t3+ draws");
+  assert.deepEqual(liKeys(plan.hidden), ["env1:bot1", "env1:bot2"], "the old bot thread's row is hidden, and so is T3's row of a routine dither-code draws");
   // The Assistant's threads elsewhere read as its own: in Snoozed and Settled (o6, o5),
   // and workers (o3 in the inbox, o9 in Working); sub-threads and other projects never.
   assert.deepEqual(plan.elsewhere.map((t) => t.key).sort(), ["env1:o3", "env1:o5", "env1:o6", "env1:o9"]);
@@ -191,7 +191,7 @@ test("a brand-new thread not yet in the feed joins by the project's title from t
   assert.deepEqual(planAssistantGroup({ scan, group: GROUP, bots, feed: untitled }).items, []);
 });
 
-test("the Assistant always heads the list, drawn by t3+, with no bot thread", () => {
+test("the Assistant always heads the list, drawn by dither-code, with no bot thread", () => {
   const { scan, bots } = scanOf([ROWS.child, ROWS.other]);
   const plan = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, knownBots: { "env1:bot1": { title: BOT_TITLE } } });
   assert.equal(plan.header.thread, null);
@@ -215,7 +215,7 @@ test("the Assistant always heads the list, drawn by t3+, with no bot thread", ()
 test("a folded Assistant hides its rows, except the open thread and running ones", () => {
   const { scan, bots } = scanOf([ROWS.bot, ROWS.helper, ROWS.child, ROWS.child2, ROWS.other, ROWS.worker]);
   const folded = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, view: { assistant: false } });
-  assert.deepEqual(liKeys(folded.hidden), ["env1:bot1", "env1:bot2", "env1:o2"], "only the Assistant's threads fold; o1 is running; the routine is drawn by t3+");
+  assert.deepEqual(liKeys(folded.hidden), ["env1:bot1", "env1:bot2", "env1:o2"], "only the Assistant's threads fold; o1 is running; the routine is drawn by dither-code");
   assert.ok(folded.workingItems.some((item) => item.key === "env1:o4"), "a drawn running thread stays in Working");
   const open = planAssistantGroup({ scan, group: GROUP, bots, feed: FEED, routeKey: "env1:o2", view: { assistant: false } });
   assert.deepEqual(liKeys(open.hidden), ["env1:bot1", "env1:bot2"], "the open one stays");
@@ -318,7 +318,7 @@ test("app: the Assistant on top, then the inbox, Working, Routines, Settled; row
   assert.equal(doc.querySelector('[data-t3plus-section="bots"]'), null, "no Bots header");
   assert.equal(doc.querySelector('[data-t3plus-section="normal"]'), null, "the inbox has no extra section header");
   // The Assistant's running thread remains in T3's Working section, as T3's
-  // card (not an "item": no Home indent or one-line layout, no t3+ count pill).
+  // card (not an "item": no Home indent or one-line layout, no dither-code count pill).
   assert.equal(doc.querySelector('[data-thread-item="env1:o4"]').getAttribute(T3PLUS.groupAttr), "working");
   assert.equal(doc.querySelector('[data-sidebar-row="env1:o4"] [dir]').hasAttribute(T3PLUS.subCountAttr), false);
   assert.equal(shelf("working").hasAttribute("hidden"), false);
@@ -329,11 +329,11 @@ test("app: the Assistant on top, then the inbox, Working, Routines, Settled; row
   // Settled moves below the Routines as a block, in T3's sequence.
   assert.equal(shelf("settled").getAttribute(T3PLUS.groupAttr), "later");
   assert.equal(doc.querySelector('[data-thread-item="env1:o5"]').getAttribute(T3PLUS.groupAttr), "later");
-  // The routine is drawn by t3+ (a tile in its group); T3's row for it is hidden in place.
+  // The routine is drawn by dither-code (a tile in its group); T3's row for it is hidden in place.
   assert.equal(doc.querySelector('[data-thread-item="env1:bot2"]').hasAttribute("hidden"), true);
   assert.equal(doc.querySelector('[data-thread-item="env1:bot2"]').hasAttribute(T3PLUS.groupAttr), false);
   assert.ok(doc.querySelector('.t3plus-routine-shelf .t3plus-routine-tile[data-t3plus-routine-key="env1:bot2"]'));
-  // Sub-thread count: t3+'s pill is for the one-line rows under Home; a running
+  // Sub-thread count: dither-code's pill is for the one-line rows under Home; a running
   // thread (o1, 3 sub-threads) is T3's card in Working, with T3's own counts.
   assert.equal(doc.querySelector('[data-thread-item="env1:o1"]').getAttribute(T3PLUS.groupAttr), "working");
   assert.equal(doc.querySelector('[data-thread-item="env1:o1"] [dir="auto"]').hasAttribute(T3PLUS.subCountAttr), false);
@@ -393,7 +393,7 @@ test("app: inbox rows stay visible when legacy Normal state is closed", async ()
   app.watcher.flush();
   const hidden = (key) => doc.querySelector(`[data-thread-item="${key}"]`).hasAttribute("hidden");
   assert.equal(doc.querySelector('[data-t3plus-section="normal"]'), null);
-  assert.deepEqual(["env1:bot1", "env1:bot2", "env1:o1", "env1:x1", "env1:o3"].map(hidden), [true, true, false, false, false], "only the old bot row, and the routine t3+ draws");
+  assert.deepEqual(["env1:bot1", "env1:bot2", "env1:o1", "env1:x1", "env1:o3"].map(hidden), [true, true, false, false, false], "only the old bot row, and the routine dither-code draws");
   assert.deepEqual(storage.area.data.get(STORAGE_KEYS.assistantGroup), { normal: false, assistant: true }, "legacy state is left readable but no longer controls the inbox");
   app.stop();
   assert.equal(hidden("env1:x1"), false);
@@ -444,7 +444,7 @@ test("app: the Assistant's second line is its summary and chevron; the chevron f
   assert.equal(dom.window.location.pathname, "/env1/x1", "the chevron does not open the Assistant");
   assert.equal(toggle.getAttribute("aria-expanded"), "false");
   const hidden = (key) => doc.querySelector(`[data-thread-item="${key}"]`).hasAttribute("hidden");
-  assert.deepEqual(["env1:o1", "env1:o4", "env1:o2", "env1:bot1", "env1:bot2", "env1:x1"].map(hidden), [false, false, true, true, true, false], "running threads stay (the routine's T3 row is always hidden: t3+ draws it)");
+  assert.deepEqual(["env1:o1", "env1:o4", "env1:o2", "env1:bot1", "env1:bot2", "env1:x1"].map(hidden), [false, false, true, true, true, false], "running threads stay (the routine's T3 row is always hidden: dither-code draws it)");
   assert.deepEqual(storage.area.data.get(STORAGE_KEYS.assistantGroup), { assistant: false, routines: true });
   app.stop();
   assert.equal(doc.querySelector(".t3plus-bot-summary"), null);
@@ -733,7 +733,7 @@ test("app: routines get a face, the Routines label and their state; quiet ones a
   const tile = (key) => doc.querySelector(`.t3plus-routine-tile[data-t3plus-routine-key="${key}"]`);
   const row = (key) => doc.querySelector(`[${T3PLUS.standInAttr}="${key}"]`);
   const orderOf = (el) => Number(el.style.getPropertyValue("--t3plus-group-order") || 0);
-  // T3's rows stay decorated (ready for Working) but hidden: t3+ draws every routine.
+  // T3's rows stay decorated (ready for Working) but hidden: dither-code draws every routine.
   for (const key of ["env1:r1", "env1:r2", "env1:r3"]) {
     assert.ok(li(key).querySelector(`[${T3PLUS.botAttr}]`), key);
     assert.ok(li(key).querySelector(".t3plus-bot-avatar"), key);

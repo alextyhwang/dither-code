@@ -4,7 +4,7 @@
 // No program can add an extension to a browser by itself: Chrome dropped
 // --load-extension in version 137 because malware used it, and it ignores
 // chrome:// addresses from the command line. So the person clicks Load unpacked
-// once. After that t3+ reloads itself when these files change (src/selfUpdate.js).
+// once. After that dither-code reloads itself when these files change (src/selfUpdate.js).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
@@ -52,7 +52,7 @@ export async function readDefault({ platform, read = quiet }) {
 }
 
 /**
- * The browsers t3+ can run in, the default one first: { name, page, open, profiles, isDefault }.
+ * The browsers dither-code can run in, the default one first: { name, page, open, profiles, isDefault }.
  * `open` starts it, `profiles` is where it keeps its profiles, `page` lists its extensions.
  */
 export async function findBrowsers({ platform, home, env, read = quiet, macPlaces = ["/Applications", join(home, "Applications")] }) {
@@ -146,8 +146,8 @@ export function extensionId(key) {
 }
 
 /**
- * When t3+ last opened its storage in any of the browser's profiles (ms), or 0.
- * Looks only at the dates of t3+'s own storage folder and never opens a browser file.
+ * When dither-code last opened its storage in any of the browser's profiles (ms), or 0.
+ * Looks only at the dates of dither-code's own storage folder and never opens a browser file.
  */
 export async function lastRan(browser, id) {
   if (!browser.profiles) return 0;
@@ -179,7 +179,7 @@ export async function readInstalled(data) {
   return list;
 }
 
-/** Writes the extension, or updates it in place. The manifest goes last: its version tells a running t3+ to reload. */
+/** Writes the extension, or updates it in place. The manifest goes last: its version tells a running dither-code to reload. */
 export async function writeExtension(data, files) {
   const folder = extensionFolder(data);
   const before = await readInstalled(data);

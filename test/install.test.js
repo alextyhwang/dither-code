@@ -59,7 +59,7 @@ for (const platform of ["darwin", "win32"]) {
     for (const part of ["read your conversations", "reach your connected computers", "run commands", "later changes", "Restore Bundled Frontend", "word remove"]) assert.ok(pc.said().includes(part), part);
     assert.match(pc.asked[0], /Type yes/);
 
-    // T3 and t3+ updates: refreshed in the approved folder, with no question, also without a terminal.
+    // T3 and dither-code updates: refreshed in the approved folder, with no question, also without a terminal.
     await pc.app("0.1.19");
     pc.payload = fakePayload("1.0.1");
     pc.terminal = false;

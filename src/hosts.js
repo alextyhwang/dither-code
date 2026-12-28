@@ -1,6 +1,6 @@
-// Every URL t3+ requests, derived from src/personal.js. The background worker
+// Every URL dither-code requests, derived from src/personal.js. The background worker
 // fetches only these; manifest.json must grant their origins (checked by
-// test/manifest.test.js). An empty base leaves its endpoints empty, and t3+
+// test/manifest.test.js). An empty base leaves its endpoints empty, and dither-code
 // makes no request for them.
 import { FEED_BASE, TASKS_BASE } from "./personal.js";
 

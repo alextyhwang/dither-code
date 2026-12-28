@@ -1,14 +1,14 @@
 cff-version: 1.2.0
-message: "If you use t3+, please cite the repository and preserve the required notice in LICENSE."
+message: "If you use dither-code, please cite the repository and preserve the required notice in LICENSE."
 type: software
-title: "t3+"
-version: "0.31.1"
+title: "dither-code"
+version: "0.32.0"
 authors:
   - family-names: Wang
     given-names: Alex
     website: https://github.com/alextyhwang
-repository-code: https://github.com/alextyhwang/t3plus
-url: https://github.com/alextyhwang/t3plus
+repository-code: https://github.com/alextyhwang/dither-code
+url: https://github.com/alextyhwang/dither-code
 license: LicenseRef-PolyForm-Noncommercial-1.0.0
 abstract: "An unofficial companion extension for T3 Code with usage widgets, bot threads, profiles, a configurable glow and screenshot mode."
 keywords:
@@ -18,5 +18,5 @@ keywords:
   - developer tools
   - usage widgets
   - screenshot mode
-date-released: 2026-12-26
+date-released: 2026-12-28
 

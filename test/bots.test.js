@@ -20,7 +20,7 @@ import {
   botMood,
   resolveBotPresentation,
 } from "../src/bots.js";
-import { BOT_COLORS, BOT_SHAPES, BOT_SKINS, DEFAULT_BOT_MARKER, DITHER_STYLES, STORAGE_KEYS, T3PLUS } from "../src/config.js";
+import { BOT_COLORS, BOT_SHAPES, BOT_SKINS, DEFAULT_BOT_MARKER, DITHER_STYLES, LEGACY_BOT_MARKER, STORAGE_KEYS, T3PLUS } from "../src/config.js";
 import { BOT_FEED_ENDPOINT } from "../src/hosts.js";
 import { findSidebarInner, scanSidebar } from "../src/sidebar.js";
 import {
@@ -288,7 +288,7 @@ test("decorateBotRows lays out name, preview and avatar on T3's row in place; id
 
   decorateBotRows(doc, scan, bots, prefs, preview);
   assert.equal(row.getAttribute(T3PLUS.botAttr), "working");
-  assert.equal(row.getAttribute("aria-description"), "t3+ bot: Orchestrator. Synced 3 repos.");
+  assert.equal(row.getAttribute("aria-description"), "dither-code bot: Orchestrator. Synced 3 repos.");
   const title = row.querySelector(`[${T3PLUS.botTitleAttr}]`);
   assert.equal(title.getAttribute(T3PLUS.botTitleAttr), "Synced 3 repos.");
   assert.equal(title.textContent, BOT_TITLE, "T3's title text is untouched");
@@ -354,7 +354,7 @@ test("a bot whose second line is owned elsewhere (the Assistant's summary) gets 
   const bots = classifyBots(scan, DEFAULT_BOT_MARKER);
   const row = doc.querySelector('[data-thread-item="env1:bot1"] [data-sidebar-row]');
   decorateBotRows(doc, scan, bots, {}, () => "Synced 3 repos.", { ownedSecondLine: new Set(["env1:bot1"]) });
-  assert.equal(row.getAttribute("aria-description"), "t3+ bot: Orchestrator");
+  assert.equal(row.getAttribute("aria-description"), "dither-code bot: Orchestrator");
   assert.equal(row.querySelector(`[${T3PLUS.botTitleAttr}]`).getAttribute(T3PLUS.botTitleAttr), "");
 });
 
@@ -656,4 +656,14 @@ test("bot faces use a registered pixel encoder (PNG in the browser) and fall bac
     setBotArtEncoder(null);
   }
   assert.match(botArt("blue", "circle", "working").url, /^url\("data:image\/svg\+xml,/);
+});
+
+test("bots named before the rename and after it show together, whichever built-in marker is set", () => {
+  const thread = (key, title) => ({ key, title, parent: null, ariaLabel: `${title}, Working, ops` });
+  const scan = { threads: [thread("env1:old", `${LEGACY_BOT_MARKER} Old`), thread("env1:new", `New ${DEFAULT_BOT_MARKER}`), thread("env1:plain", "Plain")] };
+  for (const marker of [DEFAULT_BOT_MARKER, LEGACY_BOT_MARKER, "[[mine]]"]) {
+    assert.deepEqual(classifyBotsWithFallback(scan, marker).bots.map((bot) => bot.titleLabel), ["Old", "New"], marker);
+    assert.equal(botTitleLabel(`${LEGACY_BOT_MARKER} Old`, marker), "Old");
+  }
+  assert.equal(parseBotTitle(`${LEGACY_BOT_MARKER} Old`, "[[mine]]"), null, "a custom marker stays exact");
 });

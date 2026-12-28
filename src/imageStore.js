@@ -1,6 +1,6 @@
 import { IMAGE_LIMITS, STORAGE_KEYS } from "./config.js";
 
-/** Returns an error message for a file t3+ should not accept, or null. */
+/** Returns an error message for a file dither-code should not accept, or null. */
 export function validateImageFile(file, limits = IMAGE_LIMITS) {
   if (!file) return "No file selected.";
   if (!IMAGE_LIMITS.acceptedTypes.includes(file.type)) {
@@ -63,7 +63,7 @@ export function createImageStore(area, changedEvent) {
         throw new Error(
           typeof record?.dataUrl === "string" && record.dataUrl.startsWith("data:image/")
             ? "Image is too large to store after compression. Try a smaller image."
-            : "That file is not an image t3+ can store.",
+            : "That file is not an image dither-code can store.",
         );
       }
       const stored = {

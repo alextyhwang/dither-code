@@ -29,7 +29,7 @@ test("the notice shows only for two known, different versions, until that pair i
   assert.deepEqual(await read({ running: "0.1.20" }), { made: "0.1.18", running: "0.1.20" }, "the next update shows it again");
 });
 
-test("app: one line with the command on the t3+ page, and Dismiss hides it; never in the extension", async () => {
+test("app: one line with the command on the dither-code page, and Dismiss hides it; never in the extension", async () => {
   for (const desktop of [true, false]) {
     const dom = createDom("/settings/appearance", T3_APPEARANCE_HTML);
     const dismissed = [];

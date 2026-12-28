@@ -45,7 +45,7 @@ thread("s1", "p1", "/root/one", "2026-11-12T10:00:00Z", lineage=sub("a"))
 thread("s2", "p1", "/root/two", "2026-11-12T10:00:00Z", lineage=sub("a"))
 thread("s3", "p1", "/root/three", "2026-11-12T10:00:00Z", lineage=sub("bot"))
 thread("other", "p2", "Elsewhere", "2026-11-12T10:00:00Z")
-thread("paused", "p3", "[[t3plus:bot:v1]] Off season", "2026-11-12T10:00:00Z")
+thread("paused", "p3", "[[dither-code:bot:v1]] Off season", "2026-11-12T10:00:00Z")
 # The bot: the earliest enabled run is next; the latest finished run is the last.
 task("t1", "bot", 1, next_run="2026-11-13T09:00:00Z", last_run="2026-11-12T09:00:00Z", status="failed")
 task("t2", "bot", 1, next_run="2026-11-13T07:00:00Z", last_run="2026-11-11T07:00:00Z", status="succeeded")

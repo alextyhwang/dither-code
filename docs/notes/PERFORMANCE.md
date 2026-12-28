@@ -46,7 +46,7 @@ Main-thread ms per phase (`TaskDuration`), fixture alone, 0.24.3, after:
 
 `tools/livePerf.mjs` measures an agent tab of General agent Chrome on
 `app.t3.codes` (signed in, the real sidebar), loading the built `dist/` with
-an in-memory `chrome.*` stub, and alternates runs with and without t3+. Left
+an in-memory `chrome.*` stub, and alternates runs with and without dither-code. Left
 idle, a T3 tab with no running thread costs almost nothing either way. The
 cost showed when switching 8 times between a thread and the new-thread page
 over 20 s (medians of 3, main-thread ms):
@@ -59,7 +59,7 @@ over 20 s (medians of 3, main-thread ms):
 | after fixes 5-7 | 3,027 | 1,421 |
 
 A Chrome trace with invalidation tracking showed the time was style recalc,
-not script: t3+ made each switch restyle the whole document several times.
+not script: dither-code made each switch restyle the whole document several times.
 Style time for 4 switches went 2,764 -> 1,372 (fix 5) -> ~900 ms (fixes 6, 7);
 T3 alone takes 188 ms.
 
@@ -85,7 +85,7 @@ composer lanes keep the same padding (378 px on the right), and the glow, the
 hero and the composer sit in the same place on both pages. All 17
 `harness/screenshot.mjs` scenarios are pixel-identical to 0.24.3.
 
-Still costing after that pass: with t3+ CSS loaded, T3's own full-page
+Still costing after that pass: with dither-code CSS loaded, T3's own full-page
 recalcs took longer (~65 vs ~37 ms; the stylesheet is large). The
 `section[aria-label="Usage limits"]` rule and the draft page's extra style work
 are covered in the next section.
@@ -98,21 +98,21 @@ between threads now and then. Measured with `tools/livePerf.mjs` as above
 
 | case | T3 alone | 0.24.3 / start of pass | now |
 |---|---|---|---|
-| background tab, 30 s | n/a | t3+ script 8-18 ms | same: the watcher disconnects while hidden |
-| visible idle, 30 s (main thread) | 665-707 | 1,021 (style 204) | 656-778 (style ~3, t3+ script 0-13) |
+| background tab, 30 s | n/a | dither-code script 8-18 ms | same: the watcher disconnects while hidden |
+| visible idle, 30 s (main thread) | 665-707 | 1,021 (style 204) | 656-778 (style ~3, dither-code script 0-13) |
 | thread <-> thread, elements restyled | 18,471 | 104,786 | 18,287 |
 | thread <-> thread, style ms | 155-282 | 689 | 173-327 |
-| thread <-> thread, t3+ script ms | n/a | n/a | ~80 (about 10 per switch) |
+| thread <-> thread, dither-code script ms | n/a | n/a | ~80 (about 10 per switch) |
 | thread <-> new-thread, main thread | 1,400-1,700 | 4,910 / 3,027 | 2,355-2,700 |
-| thread <-> new-thread, t3+ script | n/a | 600-690 | ~320 |
+| thread <-> new-thread, dither-code script | n/a | 600-690 | ~320 |
 
 Bare numbers move by 15% or more between runs on the test machine, so compare within a
 row, not across runs.
 
-8. **No `:has()` outside the title-first row rules.** Any `:has()` in t3+'s
-   sheet, even in rules for t3+'s own panel, made Chrome re-check it on T3's
+8. **No `:has()` outside the title-first row rules.** Any `:has()` in dither-code's
+   sheet, even in rules for dither-code's own panel, made Chrome re-check it on T3's
    DOM changes and restyle about 6x more elements per thread switch. Each one
-   is now an attribute t3+ sets: `data-t3plus-bot-tone` (bot title tone, from
+   is now an attribute dither-code sets: `data-t3plus-bot-tone` (bot title tone, from
    `botTitleTone`), `data-t3plus-details-pinned` (the canvas around a pinned
    details card), `data-t3plus-group-items`, `data-checked` and
    `data-focus-visible` (settings choices), `data-unmarked`, `data-linked`,
@@ -137,7 +137,7 @@ row, not across runs.
     sits on T3's overlay, the width and max height on the home cards, and all
     three are registered with `@property { inherits: false }`, so a change no
     longer restyles the ~400 nodes under them. `syncHome` also does every
-    layout read before its first write. t3+ script time on thread <->
+    layout read before its first write. dither-code script time on thread <->
     new-thread went from ~650 to ~320 ms.
 
 Tried and dropped (no measurable change, or worse):
@@ -155,17 +155,17 @@ skipping `home.update` cuts elements restyled from ~80k to ~47k (T3 alone
 `.group/composer-stack:has([data-composer-shoulder-tab]) *` rule, so changes
 under it restyle the stack's subtree. Forced layout reads in each check
 (`syncCompactHeader`'s sidebar rect is the first and pays the most) and 45
-t3+ selectors in Chrome's universal bucket are the other leads.
+dither-code selectors in Chrome's universal bucket are the other leads.
 
 `tools/livePerf.mjs` options added for this pass: `--switch a,b` (two
 threads), `--selectors [n]` (SelectorStats, elements restyled; with
 `INVALIDATIONS=1` invalidation reasons, with `BIG_RECALCS=n` the largest style
 passes), `--css-only`, `--css <file>`, `--js <file>`, `--settings '<json>'`,
 `--all-top`, `--probe <expr>`, `--setup <expr>`, `--root-writes`, `--forced`
-(t3+'s layout reads by caller) and `--hidden`. Row keys contain a colon
+(dither-code's layout reads by caller) and `--hidden`. Row keys contain a colon
 (`project:thread`); separate two with a comma.
 
-# What t3+ costs a T3 tab (2026-11-17)
+# What dither-code costs a T3 tab (2026-11-17)
 
 Measured with `harness/perf.mjs` on the harness fixture, in Playwright's
 Chromium 1248 (headless, software compositing, 1333x959 at 1.5x).
@@ -202,14 +202,14 @@ and the CPU profile time under `content.js`. Medians of 3 runs.
 
 Headless Chromium never hides a tab, so the session overrides
 `document.visibilityState` and fires `visibilitychange`; the page keeps
-rendering, so "hidden" counts t3+'s own work, not Chrome's throttling. GPU cost
+rendering, so "hidden" counts dither-code's own work, not Chrome's throttling. GPU cost
 (backdrop-filter, compositing) is not measured: the run uses software compositing.
 
 ## Baseline (origin/main, fbfea65)
 
 Main-thread time per phase, ms (`TaskDuration`):
 
-| phase | fixture alone | with t3+ | t3+ adds |
+| phase | fixture alone | with dither-code | dither-code adds |
 |---|---|---|---|
 | load | 60 | 277 | 216 |
 | idle (12 s) | 4.6 | 86 | 82 |
@@ -224,7 +224,7 @@ Main-thread time per phase, ms (`TaskDuration`):
    needs you.** The faces stepped a sprite sheet with a `background-position`
    keyframe animation. Chrome cannot run that on the compositor, so it
    recalculated style every frame (729 recalcs in 12 idle seconds, 0 without
-   t3+), though the face changes only every 175-200 ms. About 7 ms of main-thread
+   dither-code), though the face changes only every 175-200 ms. About 7 ms of main-thread
    work a second, every second, plus a 60 fps main-frame loop.
 2. **The glow rendered twice on every page load.** The first DOM check runs
    before the wallpaper URL is set; the glow's render key included that URL
@@ -248,10 +248,10 @@ Main-thread time per phase, ms (`TaskDuration`):
 | | stream style recalcs / 12 s | 779 | 56 |
 | | load style recalcs | 245 | 8 |
 | 2. Glow render key holds only what the render reads | glow renders per page load | 2 | 1 |
-| | t3+ script ms, load / draft / reload | 165 / 197 / 134 | 112 / 132 / 79 |
+| | dither-code script ms, load / draft / reload | 165 / 197 / 134 | 112 / 132 / 79 |
 | | main-thread ms, draft / reload | 284 / 162 | 210 / 108 |
 | 3. No DOM checks while hidden; one synchronous check on show | checkDom while hidden / 12 s | 16 | 0 |
-| | t3+ script ms while hidden | 6.9 | 0 |
+| | dither-code script ms while hidden | 6.9 | 0 |
 | | layout + style reads while hidden | 112 + 67 | 0 + 0 |
 | 4. Unchanged feed polls are not written | storage writes, idle / 12 s (4 polls) | 4 | 0 |
 | | onChanged callbacks, idle / draft | 32 / 72 | 0 / 16 |
@@ -261,7 +261,7 @@ Main-thread time per phase, ms (`TaskDuration`):
 Before/after for each fix are consecutive commits on the branch, measured the
 same way; the "before" of each fix is the "after" of the previous one.
 
-All together (main-thread ms that t3+ adds over the fixture alone):
+All together (main-thread ms that dither-code adds over the fixture alone):
 
 | phase | before | after | change |
 |---|---|---|---|

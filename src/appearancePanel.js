@@ -18,9 +18,9 @@ import { CONFIG_SOURCES } from "./remoteConfig.js";
 import { isDesktopApp } from "./route.js";
 
 /**
- * Finds where the t3+ section goes on Settings -> Appearance: the container of
+ * Finds where the dither-code section goes on Settings -> Appearance: the container of
  * T3's appearance sections. Returns null on any other page, or when the hooks
- * are missing, so t3+ never inserts itself somewhere unexpected.
+ * are missing, so dither-code never inserts itself somewhere unexpected.
  */
 export function findAppearanceContainer(doc, pathname) {
   if (!APPEARANCE_ROUTE.test(pathname)) return null;
@@ -38,7 +38,7 @@ export function ensurePanelMounted(container, panel) {
 }
 
 /**
- * Builds the t3+ Appearance section once; `update(state)` syncs values in place
+ * Builds the dither-code Appearance section once; `update(state)` syncs values in place
  * so focus and an in-progress slider drag survive re-renders.
  *
  * state: {
@@ -576,7 +576,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const titleId = id("title");
   const section = h("section", { id: T3PLUS.panelId, class: "t3plus-section", "aria-labelledby": titleId }, [
     h("div", { class: "t3plus-section-header" }, [
-      h("h2", { class: "t3plus-section-title", id: titleId }, ["t3+", h("span", { class: "t3plus-badge", text: desktop ? "Desktop" : "Extension" })]),
+      h("h2", { class: "t3plus-section-title", id: titleId }, ["dither-code", h("span", { class: "t3plus-badge", text: desktop ? "Desktop" : "Extension" })]),
     ]),
     lookCard,
     h("h3", { class: "t3plus-subsection-title", text: "Features" }),
@@ -589,7 +589,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
 
   // Segments and wallpapers show their checked and keyboard-focused state
   // from attributes on the label. CSS read the radio with :has(input:checked)
-  // before, and any :has() in t3+'s sheet made Chrome restyle more of T3.
+  // before, and any :has() in dither-code's sheet made Chrome restyle more of T3.
   const CHOICES = ".t3plus-segment, .t3plus-wallpaper";
   const syncChoices = () => {
     for (const label of section.querySelectorAll(CHOICES)) syncAttr(label, "data-checked", label.querySelector("input")?.checked ? "" : null);

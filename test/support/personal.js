@@ -11,6 +11,6 @@ export const ASSISTANT_GROUP = Object.freeze({
 
 /**
  * Names that make a routine group of their own across projects (docs/assistant-group.md,
- * "Routine groups"), until Settings > t3+ > Routine groups has a list.
+ * "Routine groups"), until Settings > dither-code > Routine groups has a list.
  */
 export const ROUTINE_GROUP_RULES = Object.freeze(["Reports"]);

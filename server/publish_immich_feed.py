@@ -1,4 +1,4 @@
-"""Publish a bounded, read-only Immich summary for the private t3+ widget.
+"""Publish a bounded, read-only Immich summary for the private dither-code widget.
 
 The API key is read only by this server-side publisher. The feed carries asset
 ids, capture dates and the service status; the extension builds every

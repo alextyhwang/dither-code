@@ -5,6 +5,7 @@ import {
   BOT_MARKER_PATTERN,
   BOT_SHAPES,
   DEFAULT_BOT_MARKER,
+  LEGACY_BOT_MARKER,
   SIDEBAR_ROW_PREFIX,
   STORAGE_KEYS,
   T3_SELECTORS,
@@ -15,20 +16,24 @@ import { createKeyStore, subscribeKey } from "./storage.js";
 import { THREAD_KEY } from "./threadKey.js";
 
 // Bot threads: top-level thread rows whose title carries the exact marker
-// token (default [[t3plus:bot:v1]]) as its first or last whitespace-separated
+// token (default [[dither-code:bot:v1]], or the older [[t3plus:bot:v1]]) as its first or last whitespace-separated
 // word, plus the threads the bot feed lists as routines (routine: true: those
 // named in t3plus.json's `routines`), which keep their title as their name. No substring or zero-width matching.
-// t3+ never renames, pins or reorders threads: the user applies the marker
+// dither-code never renames, pins or reorders threads: the user applies the marker
 // and T3's native pin through T3 itself.
 
+const BUILT_IN_MARKERS = [DEFAULT_BOT_MARKER, LEGACY_BOT_MARKER];
+
 /**
+ * Either built-in marker stands for both, so threads named before the rename stay bots.
  * @returns {{ label: string } | null} label = the title without the marker token.
  */
 export function parseBotTitle(title, marker = DEFAULT_BOT_MARKER) {
   if (typeof title !== "string" || !BOT_MARKER_PATTERN.test(marker)) return null;
   const words = title.trim().split(/\s+/);
-  if (words[0] === marker) return { label: words.slice(1).join(" ") };
-  if (words.length > 1 && words[words.length - 1] === marker) return { label: words.slice(0, -1).join(" ") };
+  const markers = BUILT_IN_MARKERS.includes(marker) ? BUILT_IN_MARKERS : [marker];
+  if (markers.includes(words[0])) return { label: words.slice(1).join(" ") };
+  if (words.length > 1 && markers.includes(words[words.length - 1])) return { label: words.slice(0, -1).join(" ") };
   return null;
 }
 
@@ -40,7 +45,7 @@ export function parseBotTitle(title, marker = DEFAULT_BOT_MARKER) {
  * preferences, not a selector change or a settings reset.
  */
 function markersToTry(marker) {
-  return marker === DEFAULT_BOT_MARKER ? [marker] : [marker, DEFAULT_BOT_MARKER];
+  return BUILT_IN_MARKERS.includes(marker) ? [marker] : [marker, DEFAULT_BOT_MARKER];
 }
 
 /** A bot title's label (the title without its marker), with the built-in marker as fallback; "" when neither marks it. */
@@ -161,7 +166,7 @@ export function createBotStore(area, changedEvent) {
     async update(botKey, patch) {
       const all = await load();
       if (!all[botKey] && Object.keys(all).length >= BOT_LIMITS.maxBots) {
-        throw new Error(`t3+ keeps settings for at most ${BOT_LIMITS.maxBots} bots. Forget one first.`);
+        throw new Error(`dither-code keeps settings for at most ${BOT_LIMITS.maxBots} bots. Forget one first.`);
       }
       all[botKey] = normalizeBotPrefs({ ...all[botKey], ...patch }, botKey);
       await area.set({ [key]: all });
@@ -276,12 +281,12 @@ const LAYOUT_ATTRS = [
  *   line 2: workload or next scheduled update, one line, truncated
  * T3's branch line is hidden and the row body sizes to these two lines, so
  * every bot row is the same compact height whether or not T3 gave it a branch.
- * t3+'s own elements on line 2 (the Assistant group's summary) stay visible.
+ * dither-code's own elements on line 2 (the Assistant group's summary) stay visible.
  */
 function markBotLayout(row, titleEl, label) {
   const body = row.querySelector(T3_SELECTORS.rowBody);
   if (!body) return;
-  // T3's own lines only: t3+'s appended meta line is not one of them.
+  // T3's own lines only: dither-code's appended meta line is not one of them.
   const lines = [...body.children].filter((child) => child?.nodeType === 1 && !child.hasAttribute(T3PLUS.ownedAttr));
   const [top, titleLine, metaLine] = lines;
   syncAttr(body, "data-t3plus-bot-body", "");
@@ -337,7 +342,7 @@ function clearBotLayout(row) {
 
 /**
  * Styles bot rows in place: data attributes on T3's row and lines, and one
- * t3+-owned avatar element. Idempotent: only changed values are written, so
+ * dither-code-owned avatar element. Idempotent: only changed values are written, so
  * re-running after each mutation is cheap. Undecorates rows that stopped
  * being bots.
  * @param {(key: string) => string} previewFor workload or next-update line for a bot
@@ -354,7 +359,7 @@ export function decorateBotRows(doc, scan, bots, prefsByKey, previewFor = () => 
     const preview = ownedSecondLine.has(bot.key) ? "" : previewFor(bot.key);
     syncAttr(row, T3PLUS.botAttr, bot.status);
     syncAttr(row, T3PLUS.botToneAttr, botTitleTone(titleEl));
-    syncAttr(row, "aria-description", preview ? `t3+ bot: ${view.label}. ${preview}` : `t3+ bot: ${view.label}`);
+    syncAttr(row, "aria-description", preview ? `dither-code bot: ${view.label}. ${preview}` : `dither-code bot: ${view.label}`);
     markBotLayout(row, titleEl, view.label);
 
     let avatar = [...row.children].find((child) => child.classList?.contains("t3plus-bot-avatar"));
@@ -385,7 +390,7 @@ function undecorateBotRow(row) {
   for (const el of row.querySelectorAll(`[${T3PLUS.ownedAttr}]`)) el.remove();
 }
 
-/** Removes every bot decoration under `root`: rows, t3+'s owned elements, the breadcrumb and hover cards. */
+/** Removes every bot decoration under `root`: rows, dither-code's owned elements, the breadcrumb and hover cards. */
 export function clearBotDecoration(root) {
   for (const row of root.querySelectorAll(`[${T3PLUS.botAttr}]`)) undecorateBotRow(row);
   for (const el of root.querySelectorAll(`[${T3PLUS.ownedAttr}]`)) el.remove();
@@ -430,7 +435,7 @@ function undecorateHoverCard(el) {
 
 /**
  * T3's thread hover card shows the raw title, marker included. Like the
- * breadcrumb, t3+ hides that text and shows the bot's face and clean name.
+ * breadcrumb, dither-code hides that text and shows the bot's face and clean name.
  * Matches cards by title against the bots in the sidebar. Idempotent; a card
  * T3 reuses for another thread is re-checked by its text.
  * @param {Map<string, object>} botsByTitle raw title -> bot (from classifyBots)

@@ -105,7 +105,7 @@ export function createHomeView(doc, { variant = "home" } = {}) {
   let signature = "";
 
   // Hover (a T3-style tooltip and a crosshair on the charts): cards register
-  // what to show; one delegated pointer handler on t3+'s own grid drives
+  // what to show; one delegated pointer handler on dither-code's own grid drives
   // everything (no listeners on T3's DOM).
   const tip = createTooltip(doc);
   const cellTips = new WeakMap(); // heatmap cell or .t3plus-w-tip-target -> tooltip content
@@ -515,7 +515,7 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       element.replaceChildren(poolCard(model.feed, "codex", now), poolCard(model.feed, "claude", now), activityCard(model.feed, projects, now), usageCard(model.feed, now), ...extras);
       return true;
     },
-    /** Removes the tooltip from <body> (t3+ stopped). */
+    /** Removes the tooltip from <body> (dither-code stopped). */
     destroy() {
       for (const d of dithers) d.disconnect();
       dithers = [];

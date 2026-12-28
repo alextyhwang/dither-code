@@ -1,4 +1,4 @@
-// Work t3+ leaves undone when nothing changed: hidden tabs, unchanged feeds and
+// Work dither-code leaves undone when nothing changed: hidden tabs, unchanged feeds and
 // preferences, glow renders that would draw the same pixels, and bot faces
 // animated off the main thread.
 import assert from "node:assert/strict";

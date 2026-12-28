@@ -1,4 +1,4 @@
-/** Tiny element builder shared by the t3+ UI. `text` sets textContent; true/false toggle boolean attributes. */
+/** Tiny element builder shared by the dither-code UI. `text` sets textContent; true/false toggle boolean attributes. */
 export function createBuilder(doc) {
   return function h(tag, attrs = {}, children = []) {
     const el = doc.createElement(tag);

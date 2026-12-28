@@ -2,7 +2,7 @@ import { ROUTINE_GROUP_RULES } from "./personal.js";
 
 // DOM hooks and constants that depend on T3 Code's private UI.
 //
-// T3 Nightly changes often. Most T3 selectors t3+ relies on live in this file.
+// T3 Nightly changes often. Most T3 selectors dither-code relies on live in this file.
 // Composer/Appearance hooks were verified against pingdotgg/t3code @ 5e6cc2b8
 // (2026-09-08); sidebar, workspace and composer-shell hooks against @ 9ef259e5
 // (2026-11-11):
@@ -37,7 +37,7 @@ export const T3_SELECTORS = Object.freeze({
   composerHost: '[data-slot="composer-host"]',
   composerMainSurface: '[data-chat-composer-main-surface]',
 
-  /** Conversation pane behind the timeline and composer: hosts the t3+ backdrop layer. */
+  /** Conversation pane behind the timeline and composer: hosts the dither-code backdrop layer. */
   conversationArea: '[data-workspace-area="conversation"]',
   /** Composer overlay; its parent is the fallback backdrop host. On the new-thread
    *  page (draft hero) it fills the pane (`inset-0`, a flex column since T3 @ da36859c,
@@ -50,7 +50,7 @@ export const T3_SELECTORS = Object.freeze({
   chatComposerArea: '[data-chat-composer-overlay="true"], [data-workspace-area="composer"], [data-workspace-area="conversation"]',
   /** The composer stack inside the overlay; the draft headline hangs above it (bottom-full). */
   composerStack: '[data-chat-composer-stack="true"]',
-  /** Appearance page sections, in render order. t3+ appends after the last one found. */
+  /** Appearance page sections, in render order. dither-code appends after the last one found. */
   appearanceSections: ["section#appearance", "section#appearance-interface"],
   /** T3's thread details panel card (ThreadDetailsPanel) and its usage limits section. */
   threadDetailsCard: "[data-thread-details-card]",
@@ -93,7 +93,7 @@ export const T3_SELECTORS = Object.freeze({
   previewThreadDetails: '[data-workspace-area="details"][aria-label="Thread details"]',
   sidebarGap: '[data-slot="sidebar-gap"]',
 
-  /** Sidebar panel. Several can exist (left/right); t3+ picks the one with thread rows. */
+  /** Sidebar panel. Several can exist (left/right); dither-code picks the one with thread rows. */
   sidebarInner: '[data-slot="sidebar-inner"]',
   /** Scrolling list area inside the sidebar; the profile bar goes right above its root. */
   sidebarContent: '[data-slot="sidebar-content"]',
@@ -124,7 +124,7 @@ export const T3_SELECTORS = Object.freeze({
   /** The thread hover card's title line (ThreadHoverCard.tsx): first line of T3's tooltip popup.
    *  T3 main uses font-medium; the open redesign stack (#28839-#28845) switches it to font-semibold. */
   hoverCardTitle: `${TOOLTIP_POPUP} div.truncate:is(.font-medium, .font-semibold)`,
-  /** Settings sidebar links (one per settings page), and the Appearance one t3+ follows. */
+  /** Settings sidebar links (one per settings page), and the Appearance one dither-code follows. */
   settingsSectionLink: "[data-settings-section]",
   settingsAppearanceLink: '[data-settings-section="/settings/appearance"]',
   /** The settings page's scroller, and the column inside it that holds the page's sections. */
@@ -152,7 +152,7 @@ export const T3_DRAFTS_STORAGE_KEY = "t3code:composer-drafts:v1";
 /** Path of T3's Settings -> Appearance page. */
 export const APPEARANCE_ROUTE = /\/settings\/appearance\/?$/;
 
-/** Attributes and ids t3+ owns. */
+/** Attributes and ids dither-code owns. */
 export const T3PLUS = Object.freeze({
   /** On <html>: "half-circle" | "image" while a background is shown. */
   modeAttr: "data-t3plus-backdrop",
@@ -164,7 +164,7 @@ export const T3PLUS = Object.freeze({
   backdropHostAttr: "data-t3plus-backdrop-host",
   panelId: "t3plus-appearance",
   profileBarId: "t3plus-profilebar",
-  /** Marks sidebar rows t3+ hid for the active profile (together with `hidden`). */
+  /** Marks sidebar rows dither-code hid for the active profile (together with `hidden`). */
   filteredAttr: "data-t3plus-filtered",
   /** Marks the open thread's row when it is outside the active profile. */
   outsideAttr: "data-t3plus-outside",
@@ -179,7 +179,7 @@ export const T3PLUS = Object.freeze({
   /** On the open bot thread's breadcrumb heading, and on a bot's thread hover card title. */
   botBreadcrumbAttr: "data-t3plus-bot-breadcrumb",
   botHoverAttr: "data-t3plus-bot-hover",
-  /** On the t3+ entry in T3's Settings sidebar. */
+  /** On the dither-code entry in T3's Settings sidebar. */
   settingsNavAttr: "data-t3plus-settings-nav",
   /** The home widgets under T3's new-thread composer. */
   homeId: "t3plus-home",
@@ -194,11 +194,11 @@ export const T3PLUS = Object.freeze({
   logoRowAttr: "data-t3plus-logo-row",
   /** On <html> while sidebar rows show the title first. */
   titleFirstAttr: "data-t3plus-title-first",
-  /** On T3's usage limits section while the t3+ pool replaces its rows. */
+  /** On T3's usage limits section while the dither-code pool replaces its rows. */
   detailsPoolAttr: "data-t3plus-details-pool",
   /** On <html> while screenshot mode covers T3's text. */
   demoAttr: "data-t3plus-demo",
-  /** On <html> while the t3+ settings section is open. */
+  /** On <html> while the dither-code settings section is open. */
   settingsAttr: "data-t3plus-settings",
   /** On <html> while T3's sidebar control is shown in the chat header (sidebar open). */
   controlInHeaderAttr: "data-t3plus-control-in-header",
@@ -210,17 +210,17 @@ export const T3PLUS = Object.freeze({
   usageHiddenAttr: "data-t3plus-usage-hidden",
   /** On T3's Usage page content while its Limits tab shows (usagePage.js). */
   usagePageAttr: "data-t3plus-usage-page",
-  /** On each provider section of the Limits tab: "claude" or "codex" where t3+ adds the pool's graph, else empty. */
+  /** On each provider section of the Limits tab: "claude" or "codex" where dither-code adds the pool's graph, else empty. */
   limitsSectionAttr: "data-t3plus-limits-section",
-  /** On each limit (Session, Weekly, ...) inside those sections; "hidden" on the ones t3+ leaves out. */
+  /** On each limit (Session, Weekly, ...) inside those sections; "hidden" on the ones dither-code leaves out. */
   limitCardAttr: "data-t3plus-limit-card",
-  /** On elements t3+ inserted into T3's DOM (bot avatars). */
+  /** On elements dither-code inserted into T3's DOM (bot avatars). */
   ownedAttr: "data-t3plus-owned",
-  /** On an Assistant group <li> (T3's own or a t3+ stand-in): "header" | "item" | "end". */
+  /** On an Assistant group <li> (T3's own or a dither-code stand-in): "header" | "item" | "end". */
   groupAttr: "data-t3plus-group",
   /** On the Assistant header while one of its thread rows shows below it. */
   groupItemsAttr: "data-t3plus-group-items",
-  /** On a t3+ stand-in <li>, drawn when T3 renders no row for a group thread. Value: thread key. */
+  /** On a dither-code stand-in <li>, drawn when T3 renders no row for a group thread. Value: thread key. */
   standInAttr: "data-t3plus-standin",
   /** On the visible title span of a group row with sub-threads: the count. */
   subCountAttr: "data-t3plus-subcount",
@@ -231,7 +231,9 @@ export const T3PLUS = Object.freeze({
 });
 
 /** The exact title token that marks a thread as a bot/orchestrator. */
-export const DEFAULT_BOT_MARKER = "[[t3plus:bot:v1]]";
+export const DEFAULT_BOT_MARKER = "[[dither-code:bot:v1]]";
+/** The built-in marker from before the rename. Titles that carry it stay bots. */
+export const LEGACY_BOT_MARKER = "[[t3plus:bot:v1]]";
 /** Shape a configured marker must have: one [[...]] token, no spaces. */
 export const BOT_MARKER_PATTERN = /^\[\[[A-Za-z0-9:._-]{1,48}\]\]$/;
 
@@ -254,7 +256,7 @@ export const STORAGE_KEYS = Object.freeze({
   homeFeedCache: "t3plus.homeFeed.cache.v1",
   /** Assistant group view state: { expanded } (a viewing choice, local). */
   assistantGroup: "t3plus.assistantGroup.v1",
-  /** Project -> profile choices made in t3+, on top of t3plus.json (projectProfiles.js). */
+  /** Project -> profile choices made in dither-code, on top of t3plus.json (projectProfiles.js). */
   projectProfiles: "t3plus.projectProfiles.v1",
   /** Project folders seen in the sidebar, so Settings can list them. */
   knownProjects: "t3plus.knownProjects.v1",
@@ -411,7 +413,7 @@ export const IMAGE_LIMITS = Object.freeze({
 
 const MAX_BOTS = 24;
 export const BOT_LIMITS = Object.freeze({
-  /** Most bots t3+ keeps presentation for. */
+  /** Most bots dither-code keeps presentation for. */
   maxBots: MAX_BOTS,
   /** Most bot threads remembered from the sidebar (Settings lists them) or read from the bot feed. */
   maxKnownBots: MAX_BOTS * 2,

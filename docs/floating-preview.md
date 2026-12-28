@@ -1,6 +1,6 @@
 # Floating browser preview
 
-When T3 renders a floating **browser** preview, t3+ starts it in compact mode
+When T3 renders a floating **browser** preview, dither-code starts it in compact mode
 directly below the thread-details card, aligned with its width (up to 400px).
 **Expand** uses the chat column between the sidebar and thread details, down
 to the composer; **Compact** returns it below the card. Without thread
@@ -14,7 +14,7 @@ when the preview closes. The native close (X), open-in-right-panel
 and supported pop-out controls stay visible. Closing dismisses the floating
 view through T3's own button; it does not close the underlying browser tab.
 
-The same browser surface stays mounted when switching modes. t3+ does not
+The same browser surface stays mounted when switching modes. dither-code does not
 change its URL, tab ID, browser viewport, controller, input handlers or session
 state. Page clicks, scrolling, typing, touch, file choosers and browser dialogs
 remain T3's responsibility. Only the frame's drag and resize gestures are
@@ -23,13 +23,13 @@ disabled. Device previews and previews already in the right panel are unchanged.
 ## Aspect ratio
 
 Both modes keep the browser tab's own aspect ratio, so the page fills the frame
-with no letterbox bars. t3+ fits the largest box with that ratio into the
+with no letterbox bars. dither-code fits the largest box with that ratio into the
 available area: when the height is the limit, the frame narrows rather than
 leaving bars, and it stays right-aligned.
 
 - **Ratio source.** T3 lays its mini player out from the stream's viewport
   (`useBrowserMiniPlayerSource` in ThreadPreviewMiniPlayer.tsx) and sets the
-  frame's inline `width`/`height` to `width x round(width / ratio)`. t3+ reads
+  frame's inline `width`/`height` to `width x round(width / ratio)`. dither-code reads
   that inline size and snaps it to a common ratio (16:10, 16:9, 4:3, 3:2, 21:9)
   when one reproduces T3's rounding; other ratios are used as measured. The
   painted canvas agrees: an agent-browser live view is a 1280x800 tab, its
@@ -38,7 +38,7 @@ leaving bars, and it stays right-aligned.
   16:9 is used only when the frame carries no readable size.
 - **T3's strip.** Inside the frame, ServerBrowserSurface puts a "Take control"
   status strip (about 33px) under the page canvas, and the canvas letterboxes
-  (`object-contain`) into what is left. t3+ measures the strip as the surface
+  (`object-contain`) into what is left. dither-code measures the strip as the surface
   height minus the canvas box height and adds it below the ratio-locked page.
 - **Expanded bound.** Expand is no longer capped at 420px tall. It may use the
   whole chat column below the header and above the composer (and left of thread
@@ -59,7 +59,7 @@ Layout follows the chat column, composer height, find bar, sidebar, right panel,
 window size and visual viewport (including the on-screen keyboard). The frame
 uses T3's theme colors with visible keyboard focus. There are no resize
 animations. With little vertical space, only the controls remain visible until
-space returns. If even the control bar cannot fit, t3+ leaves T3's layout in
+space returns. If even the control bar cannot fit, dither-code leaves T3's layout in
 charge. Presentation choices are kept for up to 32 thread/tab pairs in this
 page's memory, and reset on reload. Navigation, player removal and extension
 shutdown release observers, event handlers and owned styles.
@@ -73,7 +73,7 @@ Hooks live in `src/config.js`. If required controls or containers change, the
 extension leaves the player native rather than disabling its controls.
 
 - T3's internal canvas model still reserves space for its original mini-player
-  geometry. t3+ cannot update that model through the DOM. The chat timeline can
+  geometry. dither-code cannot update that model through the DOM. The chat timeline can
   retain its original gutter or width, and an expanded preview covers messages
   rather than reflowing them. The header and composer remain accessible when
   enough room is available.
@@ -81,14 +81,14 @@ extension leaves the player native rather than disabling its controls.
   but the floating player uses `followSize={false}`. Expanding magnifies the
   existing browser viewport at its own ratio; it does not request a new remote
   viewport. Stream resolution, control ownership and reconnects remain native.
-- Desktop-native browser surfaces are composited outside the DOM. t3+ cannot
+- Desktop-native browser surfaces are composited outside the DOM. dither-code cannot
   guarantee their clipping, stacking or input alignment after a CSS-only layout
   change, so players with a native browser surface slot are left unchanged.
   Browser-rendered server streams are the supported target; native pop-out
   windows and picture-in-picture retain T3's own presentation.
 - T3 decides when the floating player exists. Opening the same source in the
   right panel, changing threads, permission changes or T3 session recovery may
-  unmount it. t3+ does not force it back or override those actions. Session
+  unmount it. dither-code does not force it back or override those actions. Session
   continuity across those native transitions belongs to T3.
 
 `test/floatingPreview.test.js` covers geometry (including the ratio lock in both

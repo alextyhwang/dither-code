@@ -12,7 +12,7 @@ The owner's T3 has two kinds of work, and the sidebar should keep them apart.
   thread each, in whichever project they belong to.
 - **Everything else.** Regular code projects: branches, pull requests, reviews.
   T3's own list suits them as it ships: the inbox, the Working shelf, Snoozed
-  and Settled. t3+ leaves that flow alone.
+  and Settled. dither-code leaves that flow alone.
 
 The Assistant group gives the bot workspace its own place without changing how
 T3 handles the rest. The Assistant is the header. The threads of its project
@@ -23,7 +23,7 @@ thread. Code threads never enter the group, and nothing about them changes.
 What follows from this:
 
 - **The Assistant is the project, not a bot.** Its row, labelled
-  `ASSISTANT_GROUP.label` (default **Assistant**), is t3+'s own and opens the project's new-thread draft. There is no Assistant thread. That draft's
+  `ASSISTANT_GROUP.label` (default **Assistant**), is dither-code's own and opens the project's new-thread draft. There is no Assistant thread. That draft's
   headline greets the owner ("Good evening, Sam", from `ownerName`) in place
   of T3's "What should we build in <project>?", with T3's project picker kept under it as a
   small line, so another project can still be chosen; other projects keep T3's
@@ -40,7 +40,7 @@ What follows from this:
   shelf. A thread of the Assistant's project stays in that shelf as T3's own
   card, like every other project's (same inset, project line, title and
   environment line), with the Assistant name replacing its project label. When the Working shelf is closed
-  and T3 renders no row, t3+ keeps the running thread hidden with that shelf
+  and T3 renders no row, dither-code keeps the running thread hidden with that shelf
   instead of duplicating it under the Assistant. The Assistant still summarizes the running work.
 - **Routines pop up when they finish.** A routine whose run T3 marks unread
   (Done), or that asks a question, wants approval or failed, sits above the
@@ -58,9 +58,9 @@ What follows from this:
   schedule in T3 renames the routine. A thread running several differently
   named schedules (one per job) keeps its own T3 title. A thread still titled
   with the old bot marker is a routine too, named without the marker.
-- **One tile per routine, drawn by t3+.** Earlier runs of a new-thread schedule
+- **One tile per routine, drawn by dither-code.** Earlier runs of a new-thread schedule
   leave the sidebar (the open one stays). Every routine out of Working is drawn
-  by t3+ under Routines, wherever T3 keeps it (inbox, Snoozed, Settled, or no
+  by dither-code under Routines, wherever T3 keeps it (inbox, Snoozed, Settled, or no
   row at all), and T3's own row is hidden in place. The drawn tile reads its
   status from T3's hidden row when there is one (live), else from the feed;
   click opens the thread and right-click opens T3's own menu for it (the event
@@ -68,7 +68,7 @@ What follows from this:
   routine's row on a thread switch never moves the section.
 - **Routines sit side by side in groups.** A routine joins the group of its T3
   project; a routine whose name starts with one of the owner's group names
-  (Settings > t3+ > Routine groups, `settings.routines.groupRules`, default
+  (Settings > dither-code > Routine groups, `settings.routines.groupRules`, default
   `ROUTINE_GROUP_RULES` in `src/personal.js`; say Reports) joins that group instead,
   across projects. The section reads like pinned chats: each group under its
   name in small muted text on the left, its routines as tiles side by side:
@@ -113,7 +113,7 @@ What follows from this:
   face while any of its threads runs. T3's status icon and the second line
   carry the other states.
 - **Running rows read at one strength.** T3 fades a thread you have seen to
-  70% while it works, but not while it waits on its sub-threads; t3+ removes
+  70% while it works, but not while it waits on its sub-threads; dither-code removes
   that fade, so Working and Waiting rows look the same.
 - **T3's rows stay T3's.** Click, hover card, right-click menu and status keep
   working. The Assistant's threads sit flush under its row (no folder indent).
@@ -130,7 +130,7 @@ What follows from this:
 - **Snoozed and Settled keep their threads.** A thread T3 snoozes or settles
   stays there; worker threads stay where T3 puts them (the inbox or Working).
   Those rows read as the Assistant's: its name replaces the project name (the
-  name only, never the title, whichever line T3 puts them on). t3+ draws no
+  name only, never the title, whichever line T3 puts them on). dither-code draws no
   face there: the row keeps the project's own T3 icon.
 - **One group, hardcoded for now.** The project, the owner's name and the
   worker title prefixes are `ASSISTANT_GROUP` in `src/personal.js`
@@ -138,7 +138,7 @@ What follows from this:
   Assistant's key for its face and profile membership (an old router bot's
   thread id works, so its settings carry over); T3's row for that thread, if
   it shows, is hidden.
-- **Read-only, like the rest of t3+.** The group never renames, pins, settles
+- **Read-only, like the rest of dither-code.** The group never renames, pins, settles
   or moves anything in T3; hidden rows are only hidden in this page.
 
 ## How it works
@@ -147,7 +147,7 @@ What follows from this:
   project in T3's inbox, except worker threads whose title starts with one of
   `skipTitlePrefixes`. A thread not in the feed yet joins when its row's project
   name is the project's T3 title (from the feed).
-- Opening the Assistant (`src/assistantHome.js`): t3+ reads T3's draft store
+- Opening the Assistant (`src/assistantHome.js`): dither-code reads T3's draft store
   (`t3code:composer-drafts:v1` in the page's localStorage, never written) for
   the project's unsent draft and opens `/draft/<key>`. With none, it presses
   T3's sidebar New thread button and chooses the project in T3's "New thread
@@ -170,14 +170,14 @@ What follows from this:
   after the schedule, so the publisher takes the newest listed thread with that
   title in the schedule's project as the routine and lists the older ones in
   `routineRuns`. Each routine also carries its project's T3 title
-  (`projectTitle`), the name of its group. The section is one t3+ `<li>` (the
+  (`projectTitle`), the name of its group. The section is one dither-code `<li>` (the
   shelf, which holds the groups) ordered with CSS `order` like
   the Assistant's; its tiles are kept by routine, and its groups are rebuilt
-  only when what they hold changes. The Routines header is a t3+ `<li>` with a
+  only when what they hold changes. The Routines header is a dither-code `<li>` with a
   button and counts the routines a profile shows.
-- Sidebar position: opening a thread from a t3+ row makes T3 scroll its own row
+- Sidebar position: opening a thread from a dither-code row makes T3 scroll its own row
   into view, which for a settled routine is the hidden copy in the Settled shelf
-  at the bottom. t3+ undoes that scroll for a moment after the click, unless the
+  at the bottom. dither-code undoes that scroll for a moment after the click, unless the
   owner scrolls first.
 - Feed: `server/publish_bot_feed.py` adds the Assistant project's active threads,
   their sub-thread counts and the project's T3 title to `t3plus-bots.json`.

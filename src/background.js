@@ -1,4 +1,4 @@
-// t3+ background service worker. It makes every network request for the
+// dither-code background service worker. It makes every network request for the
 // content script: a plain file share sends no CORS headers, the hosted T3 page
 // cannot reach the tailnet under Chrome's Local Network Access policy, and the
 // task and calendar APIs need the task site's HttpOnly session cookie.
@@ -39,7 +39,7 @@ export async function fetchCalendar(fetchImpl = fetch) {
 
 /** One anonymous read-only feed from FETCH_ENDPOINTS. */
 export async function fetchConfig(url, fetchImpl = fetch) {
-  if (!FETCH_ENDPOINTS.includes(url)) return { ok: false, status: 0, error: "URL is not a configured t3+ endpoint." };
+  if (!FETCH_ENDPOINTS.includes(url)) return { ok: false, status: 0, error: "URL is not a configured dither-code endpoint." };
   try {
     const response = await fetchImpl(url, { cache: "no-store", credentials: "omit", redirect: "error" });
     if (!response.ok) return { ok: false, status: response.status };
@@ -106,17 +106,17 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   });
 }
 
-// The toolbar icon opens T3's Settings on the t3+ section (#t3plus, read by src/app.js).
+// The toolbar icon opens T3's Settings on the dither-code section (#t3plus, read by src/app.js).
 if (typeof chrome !== "undefined" && chrome.action?.onClicked) {
   chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: `${T3_ORIGIN}/settings/appearance#t3plus` }));
 }
 
-// `npx t3plus` puts newer files in this folder: reload onto them.
+// `npx dither-code` puts newer files in this folder: reload onto them.
 if (typeof chrome !== "undefined" && chrome.alarms && chrome.runtime?.getURL) {
   startFileWatch({ runtime: chrome.runtime, alarms: chrome.alarms });
 }
 
-// Opens t3+'s storage as soon as it is added, which is how `npx t3plus` sees that it is there (tools/desktop/browsers.mjs).
+// Opens dither-code's storage as soon as it is added, which is how `npx dither-code` sees that it is there (tools/desktop/browsers.mjs).
 if (typeof chrome !== "undefined" && chrome.runtime?.onInstalled) {
   chrome.runtime.onInstalled.addListener(() => chrome.storage.local.set({ "t3plus.loaded.v1": chrome.runtime.getManifest().version }));
 }

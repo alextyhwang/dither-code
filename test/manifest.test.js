@@ -9,7 +9,7 @@ import { FEED_BASE, T3_ORIGIN, TASKS_BASE } from "../src/personal.js?shipped";
 const css = await readFile(new URL("../src/styles/content.css", import.meta.url), "utf8");
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 
-test("manifest is MV3, asks for no permission with a warning, runs only on T3 and grants every origin t3+ requests", () => {
+test("manifest is MV3, asks for no permission with a warning, runs only on T3 and grants every origin dither-code requests", () => {
   assert.equal(manifest.manifest_version, 3);
   // alarms: looking for updated files once a minute (selfUpdate.js). Neither shows an install warning.
   assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
@@ -25,7 +25,7 @@ test("manifest is MV3, asks for no permission with a warning, runs only on T3 an
   }
 });
 
-test("nothing outside T3 can message t3+", () => {
+test("nothing outside T3 can message dither-code", () => {
   assert.equal(manifest.externally_connectable, undefined);
 });
 
@@ -103,7 +103,7 @@ test("content.css animates only bot faces and the task widget (off under reduced
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test("profile filtering hides rows with an !important display rule tied to t3+'s own attribute", () => {
+test("profile filtering hides rows with an !important display rule tied to dither-code's own attribute", () => {
   assert.match(css, /\[data-t3plus-filtered\]\[hidden\]\s*\{\s*display:\s*none !important;/);
 });
 

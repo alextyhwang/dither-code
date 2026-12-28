@@ -1,5 +1,5 @@
-// The desktop build's stand-in for the chrome.* calls t3+ makes. In T3's desktop
-// app t3+ is part of the page (docs/desktop.md), not an extension: there is no
+// The desktop build's stand-in for the chrome.* calls dither-code makes. In T3's desktop
+// app dither-code is part of the page (docs/desktop.md), not an extension: there is no
 // extension storage, no Chrome Sync and no background worker. build.mjs injects
 // this module's `chrome` wherever src/ refers to the global one, so the page's
 // own globals are never touched.
@@ -25,7 +25,7 @@ export function createStorage(store) {
     return done;
   };
   const local = {
-    /** One key or a list of keys, like the calls t3+ makes. */
+    /** One key or a list of keys, like the calls dither-code makes. */
     async get(keys) {
       const out = {};
       const wanted = list(keys);
@@ -57,7 +57,7 @@ export function createStorage(store) {
   };
 }
 
-/** The part of chrome.runtime t3+ uses. Nothing answers messages: feeds, tasks and the calendar need the extension. */
+/** The part of chrome.runtime dither-code uses. Nothing answers messages: feeds, tasks and the calendar need the extension. */
 export function createRuntime(version) {
   return {
     id: "t3plus-desktop",

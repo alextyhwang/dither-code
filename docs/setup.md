@@ -6,7 +6,7 @@ need a build that knows where their data lives.
 
 ## Configuring a build
 
-Every host and id t3+ uses is in `src/personal.js`; `src/hosts.js` derives each URL
+Every host and id dither-code uses is in `src/personal.js`; `src/hosts.js` derives each URL
 from it. The release ZIP ships it empty, so it fetches nothing. To turn something on,
 [build from source](../README.md#building-from-source):
 
@@ -102,7 +102,7 @@ The extension only reads this file. `harness/t3plus.harness.json` is a working e
   "version": 1,
   "updatedAt": "2026-11-11T22:30:00Z",
   "controlThread": "<environmentId>:<threadId>",
-  "botMarker": "[[t3plus:bot:v1]]",
+  "botMarker": "[[dither-code:bot:v1]]",
   "routines": ["<threadId>", "<scheduled task id>"],
   "profiles": [
     {
@@ -128,11 +128,11 @@ The extension only reads this file. `harness/t3plus.harness.json` is a working e
 | `threads` | thread keys `<environmentId>:<threadId>` (the two parts of a thread's URL), for the flat sidebar and threads outside project folders |
 | `showBots` | whether bot rows stay visible in this profile (default `true`) |
 | `routines` | the threads that are routines (docs/assistant-group.md): thread ids, `<environmentId>:<threadId>` keys, or scheduled task ids (`task_id` in T3's `scheduled_tasks`; use one for a schedule that starts a new thread each run). Read by the bot feed publisher within 2 minutes. Nothing else is a routine, however it is scheduled |
-| `botMarker` | optional replacement for the bot marker: one `[[...]]` token without spaces. If a restored local marker matches no visible rows, t3+ falls back to its built-in marker for default-marked rows; a custom marker that matches a row stays authoritative |
+| `botMarker` | optional replacement for the bot marker: one `[[...]]` token without spaces. If a restored local marker matches no visible rows, dither-code falls back to its built-in marker for default-marked rows; a custom marker that matches a row stays authoritative |
 
-**Project profiles in t3+.** Right-click a project folder, or any thread row (T3's
+**Project profiles in dither-code.** Right-click a project folder, or any thread row (T3's
 flat sidebar has no folders; the menu reads **Profile · *project***), and pick a
-profile, or set it in Settings > t3+ > Project profiles, which lists every project
+profile, or set it in Settings > dither-code > Project profiles, which lists every project
 seen as a folder or on a thread row. That project
 moves into the chosen profile and out of the others, on top of `t3plus.json` (for an
 `includeAll` profile it is excluded, for the others added or removed from `projects`).
@@ -214,4 +214,4 @@ and `npm run build` done. They load the built `dist/` into that tab with an in-m
   every visible sidebar row's layout with Title first on and off. Run it on a tab of
   T3 Latest and of Nightly before changing row CSS.
 - `node tools/livePerf.mjs`: measures main-thread, style and script time with and
-  without t3+ while idle or switching threads (options in the file's header).
+  without dither-code while idle or switching threads (options in the file's header).

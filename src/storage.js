@@ -1,4 +1,4 @@
-// Extension storage helpers shared by the t3+ stores (settings, profiles, bots,
+// Extension storage helpers shared by the dither-code stores (settings, profiles, bots,
 // the Assistant group view, t3plus.json). Values live in one storage area
 // (chrome.storage.local in the extension; a fake in tests), one key each.
 

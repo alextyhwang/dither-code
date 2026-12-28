@@ -65,7 +65,7 @@ test("panel is reinserted after T3 rerenders the Appearance page", async () => {
   app.watcher.flush();
   assert.equal(panelIn(doc)?.previousElementSibling.id, "appearance-interface");
 
-  // A later section appended by T3 pushes t3+ back to the end.
+  // A later section appended by T3 pushes dither-code back to the end.
   doc.getElementById("page-container").append(doc.createElement("section"));
   app.watcher.flush();
   assert.equal(doc.getElementById("page-container").lastElementChild.id, T3PLUS.panelId);
@@ -129,7 +129,7 @@ test("controls switch modes, persist, and drive the composer theme", async () =>
   click(dom, [...panel.querySelectorAll("button")].find((b) => b.textContent === "Reset"));
   await settle();
   assert.equal(storage.area.data.get(STORAGE_KEYS.settings).composerGradient.intensity, 45);
-  assert.equal(panel.querySelector('[role="status"]').textContent, "t3+ appearance reset.");
+  assert.equal(panel.querySelector('[role="status"]').textContent, "dither-code appearance reset.");
   app.stop();
 });
 

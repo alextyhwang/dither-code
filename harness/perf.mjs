@@ -1,7 +1,7 @@
-// Measures what t3+ costs a T3 tab over one scripted session in headless
+// Measures what dither-code costs a T3 tab over one scripted session in headless
 // Chromium, on the harness fixture. Run `npm run build` first.
 //   CHROME=path/to/chrome node harness/perf.mjs [--runs 3] [--out file.json] [--bare] [--port 4381]
-// --bare serves an empty content.js, for the fixture's own cost without t3+.
+// --bare serves an empty content.js, for the fixture's own cost without dither-code.
 //
 // The session (each phase is measured on its own):
 //   load        open a thread page with the glow, glass, bots, the Assistant group and tasks
@@ -37,14 +37,14 @@ const port = Number(args.port ?? 4381);
 const SCALE = 20;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// t3+ functions whose call counts are reported for every phase.
+// dither-code functions whose call counts are reported for every phase.
 const WATCHED = [
   "checkDom", "syncSidebar", "scanSidebar", "decorateBotRows", "syncAssistantGroup", "syncDither", "syncHome", "syncThreadDetails",
   "syncGlassMaterial", "syncComposerSurfaces", "syncCompactHeader", "syncSettingsSection", "render", "refreshBotFeed", "refreshHomeFeed",
   "syncHoverCards", "isNoise", "glowPixelArt", "ditherRgbInPlace", "computedColor", "paintRgb", "botArt",
 ];
 
-// Installed before any page script. Counts what t3+ asks the browser to do.
+// Installed before any page script. Counts what dither-code asks the browser to do.
 const INSTRUMENT = String.raw`(() => {
   const SCALE = ${SCALE};
   const counts = {};
@@ -91,7 +91,7 @@ const INSTRUMENT = String.raw`(() => {
   Object.defineProperty(window, "chrome", { configurable: true, get: () => chromeApi, set(value) {
     chromeApi = value;
     const local = value.storage.local;
-    // The stub reads one key at a time; t3+ also asks for several (backup.js).
+    // The stub reads one key at a time; dither-code also asks for several (backup.js).
     const getOne = local.get.bind(local);
     local.get = async (keys) => {
       inc("storage.get");
@@ -206,7 +206,7 @@ async function connect(wsUrl) {
   };
 }
 
-/** t3+'s own CPU time: every sampled stack that runs through content.js, from its outermost content.js frame down. */
+/** dither-code's own CPU time: every sampled stack that runs through content.js, from its outermost content.js frame down. */
 function scriptTime(profile) {
   const byId = new Map(profile.nodes.map((n) => [n.id, n]));
   const parent = new Map();

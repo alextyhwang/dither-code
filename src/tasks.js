@@ -19,7 +19,7 @@ export const threadIdOf = (url) => {
 };
 
 const TASK_ID = "[A-Za-z0-9._~-]{1,200}";
-/** Task API routes t3+ calls, relative to TASKS_API_ENDPOINT. The worker sends the task cookie to these only. */
+/** Task API routes dither-code calls, relative to TASKS_API_ENDPOINT. The worker sends the task cookie to these only. */
 const TASK_ROUTES = Object.freeze({ GET: [/^\/board$/, /^\/session$/], POST: [new RegExp(`^/${TASK_ID}/(?:edit|run)$`)] });
 
 export function isTaskRoute(url, method, api = TASKS_API_ENDPOINT) {

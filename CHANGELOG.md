@@ -1,6 +1,16 @@
 # Changelog
 
-Short history of t3+ releases. Details live in README.md; plans in ROADMAP.md.
+Short history of dither-code releases (called t3+ before 0.32.0). Details live in README.md; plans in ROADMAP.md.
+
+## 0.32.0 (2026-12-28)
+
+- **t3+ is now called dither-code.** The name, the icon, the Settings entry and the terminal
+  logo are new, and the repository is `alextyhwang/dither-code`. Your settings stay.
+- The command is now `npx dither-code`. Run it once and it updates the copy you have, in the
+  same folder; there is nothing to remove or load again.
+- Bot threads can use `[[dither-code:bot:v1]]` in their title. `[[t3plus:bot:v1]]` still works.
+- Release ZIPs are named `dither-code-vX.Y.Z.zip`. Install folders, feed files (`t3plus*.json`)
+  and saved settings keep their old names inside, so nothing you set up breaks.
 
 ## 0.31.1 (2026-12-26)
 

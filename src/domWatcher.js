@@ -5,7 +5,7 @@
  * While the tab is hidden nothing is watched (a reply streaming into a
  * background tab costs nothing); showing it runs one check at once, before
  * Chrome paints the tab again.
- * `isNoise(node)`, when given, marks mutations t3+ never needs to react to
+ * `isNoise(node)`, when given, marks mutations dither-code never needs to react to
  * (text streaming into the message list): a batch made only of those is
  * dropped without scheduling a check. It also gets the record, so attribute
  * changes can be filtered by name.

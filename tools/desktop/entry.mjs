@@ -1,4 +1,4 @@
-// What the release's install.mjs runs. build.mjs puts t3+'s files in __T3PLUS_FILES__ (bundle.mjs).
+// What the release's install.mjs runs. build.mjs puts dither-code's files in __T3PLUS_FILES__ (bundle.mjs).
 import { unpack } from "./bundle.mjs";
 import { setup } from "./setup.mjs";
 

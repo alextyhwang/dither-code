@@ -4,7 +4,7 @@ import { PRELOAD_DELAY_MS, ZOOM_MS, axisTop, easeOut, pointsPerDay, preloadRange
 
 // T3's Usage page chart (UsageProviderChart.tsx) in the widgets' dither style.
 // T3 renders it with React as one SVG: gridlines, an area per provider, then a
-// line per provider. t3+ never edits that SVG. It reads the line paths, paints
+// line per provider. dither-code never edits that SVG. It reads the line paths, paints
 // the dithered fill on a canvas placed under the SVG, and marks the plot so
 // CSS hides T3's own area and line paths (gridlines and the hover rule stay).
 // Picking another time range zooms from the old one to the new (usageRanges.js).
@@ -150,7 +150,7 @@ export function createUsageDither(doc) {
         preload = null;
       } else preload ??= win.setTimeout(loadAhead, PRELOAD_DELAY_MS);
     },
-    /** Puts T3's chart back exactly as it was (t3+ stopped). */
+    /** Puts T3's chart back exactly as it was (dither-code stopped). */
     clear() {
       win.clearTimeout(preload);
       preload = null;

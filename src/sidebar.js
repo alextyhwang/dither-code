@@ -1,9 +1,9 @@
 import { SIDEBAR_ROW_PREFIX, T3_SELECTORS, T3PLUS } from "./config.js";
 
-// Reads T3's sidebar through its stable row hooks and applies t3+ visibility.
-// t3+ never moves, re-creates or re-parents T3's rows. It only toggles the
+// Reads T3's sidebar through its stable row hooks and applies dither-code visibility.
+// dither-code never moves, re-creates or re-parents T3's rows. It only toggles the
 // `hidden` attribute (which T3's own keyboard tree already skips) plus
-// t3+-owned data attributes, and inserts its own profile bar.
+// dither-code-owned data attributes, and inserts its own profile bar.
 
 /**
  * The thread sidebar: the sidebar-inner that holds thread rows or project
@@ -104,7 +104,7 @@ export function scanSidebar(inner) {
 /**
  * The selectable rows in the sidebar as the user sees them.
  *
- * T3 keeps its rows in native DOM order while t3+ uses flex `order` for the Assistant,
+ * T3 keeps its rows in native DOM order while dither-code uses flex `order` for the Assistant,
  * Routines and later shelves. Native settle navigation
  * follows the former. This snapshot follows the latter and filters out rows
  * hidden by a profile or a folded section. It deliberately returns stable

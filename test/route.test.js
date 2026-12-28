@@ -104,7 +104,7 @@ for (const [name, open] of surfaces) {
     } finally { app.stop(); dom.window.close(); }
   });
 
-  test(`${name}: the t3+ settings mount on the settings route, and the compact header is for the web only`, async () => {
+  test(`${name}: the dither-code settings mount on the settings route, and the compact header is for the web only`, async () => {
     const dom = open("/settings/appearance", `${T3_APPEARANCE_HTML}${sidebarHtml()}`);
     const doc = dom.window.document;
     const { app } = createApp(dom);

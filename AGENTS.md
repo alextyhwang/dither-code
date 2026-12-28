@@ -1,4 +1,4 @@
-# Working on t3+
+# Working on dither-code
 
 - Run `npm run verify` before committing.
 - T3 selectors live in `src/config.js`. When T3 changes its markup, start there.
@@ -8,14 +8,18 @@
   its place by `test/support/register.mjs`.
 - `manifest.json` must grant the origin of every endpoint `src/personal.js` sets
   (checked by `test/manifest.test.js`), and nothing broader: never `<all_urls>`.
+- The project was called t3+ until 0.32.0. `t3plus` stays in names that installed copies and
+  setups depend on: storage keys, `data-t3plus-*` and `.t3plus-*`, message types, feed files, install
+  folders and the `app` / `madeBy` fields. Don't rename those without a migration. Anything a person
+  reads or types says dither-code.
 - Keep personal details out of tracked files: real names, hosts, ids, local paths and
   e-mail addresses. `server/config.local.json` is untracked and may hold an API key;
   keep it out of commits, logs and output.
 - Read and change T3's route only through `src/route.js`: the desktop app keeps it in the
   hash. `src/desktop/` and `tools/desktop/` make the desktop build
-  (`docs/desktop.md`). `tools/npx/` is the `t3plus` package on npm (`npx t3plus`). It
+  (`docs/desktop.md`). `tools/npx/` is the `dither-code` package on npm (`npx dither-code`). It
   only downloads the latest release's `install.mjs`, so releases do not need an npm publish; a
-  change to it does, with a new version there. The older `npx github:alextyhwang/t3plus#npx` runs
+  change to it does, with a new version there. The older `npx github:alextyhwang/dither-code#npx` runs
   the same files from the `npx` branch. T3's own client files and logos never go in the repo or a release.
 - Read-only toward T3: no private RPC (the desktop build only reads
   `desktopBridge.getUpdateState()` for the app's version), no writes to T3, no DOM moves of React-owned
@@ -34,7 +38,7 @@
 1. Bump the version in `package.json`, `package-lock.json` and `manifest.json`, and add
    a `## X.Y.Z (date)` section to `CHANGELOG.md`; the release notes come from it.
 2. Run `npm run verify`, then `npm run release:package` to build
-   `release/t3plus-vX.Y.Z.zip`, and `npm run release:check` to load that ZIP in
+   `release/dither-code-vX.Y.Z.zip`, and `npm run release:check` to load that ZIP in
    Chromium against the harness fixture.
 
 Pushing to `main` runs the Release workflow, which builds the same ZIP and attaches it

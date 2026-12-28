@@ -5,7 +5,7 @@
 
 const DESKTOP_PROTOCOLS = new Set(["t3code:", "t3code-dev:"]);
 
-/** True in T3's desktop app, where t3+ runs as part of a custom frontend (docs/desktop.md). */
+/** True in T3's desktop app, where dither-code runs as part of a custom frontend (docs/desktop.md). */
 export const isDesktopApp = (win) => DESKTOP_PROTOCOLS.has(win?.location?.protocol);
 
 /** T3's route path: "/usage", "/<environmentId>/<threadId>", "/draft/<id>", "/settings/appearance". */

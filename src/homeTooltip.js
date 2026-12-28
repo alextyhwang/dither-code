@@ -8,7 +8,7 @@ import { createBuilder } from "./dom.js";
 //          and out, and its positioner glides between targets.
 // It lives on <body> (so the scrolling card grid never clips it), is
 // pointer-events: none and aria-hidden (the same numbers are in each card's
-// aria-label), and is driven by pointer events on t3+'s own cards only.
+// aria-label), and is driven by pointer events on dither-code's own cards only.
 
 const TOOLTIP_ID = "t3plus-tip";
 const GAP = 6;

@@ -4,7 +4,7 @@ import { subscribeKey } from "./storage.js";
 import { THREAD_KEY } from "./threadKey.js";
 
 // Server-owned t3plus.json: profile definitions, project/thread memberships and
-// the bot title marker. t3+ only READS this file. It is written by whoever owns
+// the bot title marker. dither-code only READS this file. It is written by whoever owns
 // the file share (see docs/setup.md "Profiles (t3plus.json)").
 
 /**
@@ -24,7 +24,7 @@ export const CONFIG_SOURCES = {
 
 const PROFILE_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-/** Config with no profiles: what t3+ shows when no source is usable. */
+/** Config with no profiles: what dither-code shows when no source is usable. */
 export function emptyConfig() {
   return { version: 1, botMarker: DEFAULT_BOT_MARKER, profiles: [] };
 }
@@ -113,7 +113,7 @@ export function parseT3PlusConfigText(text) {
 
 /** Human-readable reason for a failed fetch result from the background worker. */
 function describeFetchFailure(result, url) {
-  if (!result) return `No response from the t3+ background worker.`;
+  if (!result) return `No response from the dither-code background worker.`;
   if (result.error) return `Could not reach ${url}: ${result.error}`;
   if (result.status === 404) return `${url} returned 404: t3plus.json has not been published yet.`;
   return `${url} returned HTTP ${result.status}.`;

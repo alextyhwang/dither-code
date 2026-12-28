@@ -32,12 +32,12 @@ test("release zips hold every file under one folder, with forward slashes", asyn
   const dir = await mkdtemp(join(tmpdir(), "t3plus-zip-"));
   try {
     await mkdir(join(dir, "src", "icons"), { recursive: true });
-    await writeFile(join(dir, "src", "manifest.json"), '{"name":"t3+"}');
+    await writeFile(join(dir, "src", "manifest.json"), '{"name":"dither-code"}');
     await writeFile(join(dir, "src", "icons", "a.txt"), "x".repeat(5000));
     await writeZip(join(dir, "src"), "t3plus-v1.0.0", join(dir, "out.zip"));
     const entries = readZip(await readFile(join(dir, "out.zip")));
     assert.deepEqual([...entries.keys()].sort(), ["t3plus-v1.0.0/icons/a.txt", "t3plus-v1.0.0/manifest.json"]);
-    assert.equal(entries.get("t3plus-v1.0.0/manifest.json"), '{"name":"t3+"}');
+    assert.equal(entries.get("t3plus-v1.0.0/manifest.json"), '{"name":"dither-code"}');
     assert.equal(entries.get("t3plus-v1.0.0/icons/a.txt").length, 5000);
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
-  <!-- Original t3+ artwork. Broad contour bands gather at the lower edge. -->
+  <!-- Original dither-code artwork. Broad contour bands gather at the lower edge. -->
   <defs>
     <linearGradient id="field" x2="0.7" y2="1">
       <stop stop-color="#262b36"/>

@@ -1,4 +1,4 @@
-// t3+'s files inside the release's install.mjs: { desktop, browser }, each a map
+// dither-code's files inside the release's install.mjs: { desktop, browser }, each a map
 // of name -> bytes. Both hold nearly the same content.js, and Brotli's wide window
 // stores the second copy for almost nothing, so they are packed as one stream.
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";

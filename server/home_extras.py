@@ -1,4 +1,4 @@
-"""Weather and system status for the t3+ home widgets (publish_home.py adds
+"""Weather and system status for the dither-code home widgets (publish_home.py adds
 both to t3plus-home.json; a failure here never stops the rest of the feed).
 
 weather: Open-Meteo (anonymous, no key) for one city-level location from

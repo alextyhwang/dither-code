@@ -1,4 +1,4 @@
-"""Publishes t3plus-home.json: data for the t3+ home widgets on T3's new-thread page.
+"""Publishes t3plus-home.json: data for the dither-code home widgets on T3's new-thread page.
 
 Everything comes from T3 itself, read-only, without changing T3's server:
   * T3's own API, through a short-lived read-only session issued by the

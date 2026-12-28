@@ -2,10 +2,10 @@ import { T3_SELECTORS, T3PLUS } from "./config.js";
 import { bayerMaskUrl, ditherFadeMaskUrl } from "./dither.js";
 import { createHomeView } from "./homeWidgets.js";
 
-// The Limits tab of T3's Usage page (UsagePage.tsx) in t3+'s dither theme. T3
+// The Limits tab of T3's Usage page (UsagePage.tsx) in dither-code's dither theme. T3
 // opens the page full size or as a dialog. On that tab, each provider is a section: its heading,
 // then one card per limit (Session, Weekly, Fable, ...) with a bar per account.
-// t3+ puts the pool's wide graph inside the Claude and Codex sections, between
+// dither-code puts the pool's wide graph inside the Claude and Codex sections, between
 // the heading and those cards, and marks the sections; content.css lays the
 // cards out as compact columns under the graph and draws the bars in dither
 // pixels. T3's own nodes only ever get attributes and two CSS variables. The Cost
@@ -123,7 +123,7 @@ export function createUsagePage(doc) {
         ? kind && graphs[kind].element.parentElement !== section
         : !section.hasAttribute(T3PLUS.limitsSectionAttr));
     },
-    /** Puts T3's page back as it was (t3+ stopped). */
+    /** Puts T3's page back as it was (dither-code stopped). */
     stop() {
       clear();
       for (const graph of Object.values(graphs)) graph.destroy();

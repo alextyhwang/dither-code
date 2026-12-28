@@ -78,7 +78,7 @@ export function createDitherCanvas(doc, series, { className = "t3plus-w-dither" 
   canvas.setAttribute("aria-hidden", "true");
   let key = "";
   let painted = { dpr: 0, cellVar: "" };
-  // t3+ sets the cell size inline on <html> (gradient.js); reading it there
+  // dither-code sets the cell size inline on <html> (gradient.js); reading it there
   // skips the full style pass getComputedStyle would force.
   const readCellVar = () =>
     doc.documentElement.style.getPropertyValue("--t3plus-dither-cell") || win.getComputedStyle(doc.documentElement).getPropertyValue("--t3plus-dither-cell");

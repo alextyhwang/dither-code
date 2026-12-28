@@ -127,7 +127,7 @@ const app = createT3Plus({
 
 // A fresh install (new version unpacked elsewhere, reinstall, another computer)
 // gets its preferences back, from Chrome Sync or the copy in T3's page storage,
-// before t3+ reads them. See backup.js.
+// before dither-code reads them. See backup.js.
 let page = null;
 try {
   page = window.localStorage;
@@ -136,7 +136,7 @@ try {
 }
 Promise.all([
   restoreBackups(area, { sync, page }).catch((error) => {
-    console.warn("t3+: could not restore saved preferences", error);
+    console.warn("dither-code: could not restore saved preferences", error);
     return [];
   }),
   artCache.load().catch(() => {}),
@@ -146,5 +146,5 @@ Promise.all([
     return app.start();
   })
   .catch((error) => {
-    console.warn("t3+: failed to start", error);
+    console.warn("dither-code: failed to start", error);
   });

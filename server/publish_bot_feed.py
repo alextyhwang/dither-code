@@ -14,7 +14,7 @@ never the task prompt or any message body.
 
 Reads T3's statev2.sqlite READ-ONLY (never writes it) and writes one small
 JSON file into the feed folder, next to t3plus.json (see feedconfig.py). The
-t3+ extension fetches it to show workload or the next update under each bot's name and,
+dither-code extension fetches it to show workload or the next update under each bot's name and,
 for the Assistant group, to count sub-threads and to draw rows T3 is not
 showing (threads in a collapsed shelf). install_feed_task.ps1 runs it every
 2 minutes, through publish_all.py.
@@ -24,7 +24,7 @@ showing (threads in a collapsed shelf). install_feed_task.ps1 runs it every
                                children, updatedAt, nextRunAt?, lastRunAt?, lastRun?,
                                paused?, routine?, title?, projectTitle? } }
              routine: true and title (the schedule's) mark a scheduled thread
-             without the marker; projectTitle is the project's T3 title (t3+
+             without the marker; projectTitle is the project's T3 title (dither-code
              groups routines by project under that name); lastRun is "ok"
              or "failed"; paused: schedules exist, none enabled
     routineRuns: { "<older run threadId>": "<latest run threadId>" }
@@ -54,7 +54,8 @@ import feedconfig
 USERDATA = str(feedconfig.USERDATA)
 DEFAULT_DB = os.path.join(USERDATA, "statev2.sqlite")
 DEFAULT_OUT = str(feedconfig.FEED_DIR / "t3plus-bots.json")
-MARKER = "[[t3plus:bot:v1]]"
+# The built-in title markers: the current one, and the one from before the rename.
+MARKERS = ("[[dither-code:bot:v1]]", "[[t3plus:bot:v1]]")
 MAX_BOTS = 48
 MAX_PROJECT_THREADS = 100
 MAX_RUNS = 60
@@ -103,7 +104,7 @@ def computer_label() -> str:
 
 def is_bot_title(title: str) -> bool:
     words = (title or "").split()
-    return bool(words) and (words[0] == MARKER or words[-1] == MARKER)
+    return bool(words) and (words[0] in MARKERS or words[-1] in MARKERS)
 
 
 def is_listed(payload: dict) -> bool:
@@ -307,8 +308,8 @@ def collect(db_path: str, assistant_project: str | None = feedconfig.ASSISTANT_P
     try:
         threads = conn.execute(
             "SELECT thread_id, title, payload_json FROM orchestration_v2_projection_threads "
-            "WHERE deleted_at IS NULL AND archived_at IS NULL AND title LIKE ?",
-            (f"%{MARKER}%",),
+            "WHERE deleted_at IS NULL AND archived_at IS NULL AND (title LIKE ? OR title LIKE ?)",
+            tuple(f"%{marker}%" for marker in MARKERS),
         ).fetchall()
         bots = {}
         projects = {assistant_project} if assistant_project else set()

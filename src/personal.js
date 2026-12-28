@@ -1,5 +1,5 @@
-// Your setup. Every endpoint and integration t3+ uses is derived from this file
-// (src/hosts.js). With the values below left empty, t3+ fetches nothing and the
+// Your setup. Every endpoint and integration dither-code uses is derived from this file
+// (src/hosts.js). With the values below left empty, dither-code fetches nothing and the
 // optional integrations stay off. See docs/setup.md.
 //
 // After you set an HTTPS base, add its origin to "host_permissions" in
@@ -34,6 +34,6 @@ export const ASSISTANT_GROUP = null;
 
 /**
  * Names that make a routine group of their own across projects (docs/assistant-group.md,
- * "Routine groups"), until Settings > t3+ > Routine groups has a list. Example: ["Reports"].
+ * "Routine groups"), until Settings > dither-code > Routine groups has a list. Example: ["Reports"].
  */
 export const ROUTINE_GROUP_RULES = Object.freeze([]);

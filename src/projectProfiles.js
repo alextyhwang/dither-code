@@ -2,8 +2,8 @@ import { SIDEBAR_ROW_PREFIX, STORAGE_KEYS, T3PLUS } from "./config.js";
 import { projectMatches, profileIncludesProject } from "./sidebar.js";
 import { createKeyStore, subscribeKey } from "./storage.js";
 
-// Which profile a T3 project belongs to, chosen in t3+ (the right-click menu
-// of a project folder or of any thread row, or Settings > t3+ > Project
+// Which profile a T3 project belongs to, chosen in dither-code (the right-click menu
+// of a project folder or of any thread row, or Settings > dither-code > Project
 // profiles). t3plus.json stays the base: a choice made here moves that one
 // project into the chosen profile and out of the others, on top of the server
 // file. Choices are kept in chrome.storage.local, mirrored to Chrome Sync

@@ -52,7 +52,7 @@ export function createFakeChromeStorage() {
   return { area, onChanged };
 }
 
-/** Minimal copy of the T3 DOM t3+ depends on (see src/config.js for sources). */
+/** Minimal copy of the T3 DOM dither-code depends on (see src/config.js for sources). */
 export const T3_APPEARANCE_HTML = `
   <div data-settings-page-scroll>
     <div id="page-container">

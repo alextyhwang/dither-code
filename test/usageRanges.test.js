@@ -96,7 +96,7 @@ test("picking a range zooms once, through T3's follow-up numbers, and reduced mo
     usage.clear();
     const after = frames;
     await new Promise((r) => win.setTimeout(r, 50));
-    assert.equal(frames, after, "stopped with t3+");
+    assert.equal(frames, after, "stopped with dither-code");
     win.close();
   }
 });

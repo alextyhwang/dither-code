@@ -1,9 +1,9 @@
 {
-  "name": "t3plus",
-  "version": "0.31.1",
+  "name": "dither-code",
+  "version": "0.32.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
-  "description": "t3+: a Chrome extension that adds a glow, glass composer, usage widgets, bots, profiles and a screenshot mode to the T3 Code web app",
+  "description": "dither-code: a Chrome extension that adds a glow, glass composer, usage widgets, bots, profiles and a screenshot mode to the T3 Code web app",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

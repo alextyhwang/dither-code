@@ -1,4 +1,4 @@
-"""Runs the t3+ feed publishers (bots, home, Immich) in one Python process.
+"""Runs the dither-code feed publishers (bots, home, Immich) in one Python process.
 
 The scheduled task calls this every 2 minutes. One interpreter start (no
 PowerShell wrapper, no second Python) keeps each run cheap. A failure in one

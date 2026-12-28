@@ -94,11 +94,11 @@ export function createT3Plus(deps) {
     imageUrl: null,
     message: "",
     view: normalizeProfileView(null),
-    /** t3plus.json as loaded, with the project choices made in t3+ applied (setLoaded). */
+    /** t3plus.json as loaded, with the project choices made in dither-code applied (setLoaded). */
     loaded: { config: emptyConfig(), errors: [], source: "none", diagnostic: null, fetchedAt: null, endpoint: configProvider.endpoint },
     /** t3plus.json as loaded. */
     rawLoaded: null,
-    /** { [projectKey]: profileId } chosen in t3+ (projectProfiles.js). */
+    /** { [projectKey]: profileId } chosen in dither-code (projectProfiles.js). */
     projectAssignments: {},
     knownProjects: {},
     projectMessage: "",
@@ -134,7 +134,7 @@ export function createT3Plus(deps) {
   let settleTimer = null;
   const unsubscribers = [];
   /** For storage writes and reloads nothing waits on: the failure is logged and the page keeps its current state. */
-  const warnStorage = (error) => win.console?.warn?.("t3+: could not read or write extension storage", error);
+  const warnStorage = (error) => win.console?.warn?.("dither-code: could not read or write extension storage", error);
 
   function resolveImageUrl() {
     const { imageSource } = state.settings.composerGradient;
@@ -194,7 +194,7 @@ export function createT3Plus(deps) {
     }));
   }
 
-  /** Every project t3+ knows (seen in the sidebar or assigned), with its profiles. */
+  /** Every project dither-code knows (seen in the sidebar or assigned), with its profiles. */
   function projectsForPanel() {
     const keys = new Set([...Object.keys(state.knownProjects), ...Object.keys(state.projectAssignments)]);
     return [...keys]
@@ -207,7 +207,7 @@ export function createT3Plus(deps) {
       .sort((a, b) => a.label.localeCompare(b.label));
   }
 
-  /** Applies the project choices made in t3+ on top of t3plus.json. */
+  /** Applies the project choices made in dither-code on top of t3plus.json. */
   function setLoaded(loaded) {
     state.rawLoaded = loaded;
     state.loaded = { ...loaded, config: applyProjectAssignments(loaded.config, state.projectAssignments) };
@@ -290,7 +290,7 @@ export function createT3Plus(deps) {
     return true;
   }
 
-  /** Opens from a t3+ row: T3 would scroll the sidebar to the thread's own (hidden) row. */
+  /** Opens from a dither-code row: T3 would scroll the sidebar to the thread's own (hidden) row. */
   function openFromStandIn(open) {
     keepSidebarScroll(win, findSidebarInner(doc));
     open();
@@ -480,7 +480,7 @@ export function createT3Plus(deps) {
     });
   }
 
-  /** Text for the rows t3+ draws itself, covered in screenshot mode like T3's own. */
+  /** Text for the rows dither-code draws itself, covered in screenshot mode like T3's own. */
   function groupText(kind, value) {
     return demoOn() ? demo.label(kind, value) : value;
   }
@@ -550,7 +550,7 @@ export function createT3Plus(deps) {
       for (const el of body.children) {
         if (watched.has(el)) continue;
         watched.add(el);
-        // The app root and t3+'s own nodes are not popups.
+        // The app root and dither-code's own nodes are not popups.
         if (el.id === "root" || el.hasAttribute(T3PLUS.ownedAttr) || el.querySelector(`[data-workspace-area], ${T3_SELECTORS.sidebarWrapper}`)) continue;
         portalObserver.observe(el, { childList: true, subtree: true, characterData: true });
       }
@@ -649,7 +649,7 @@ export function createT3Plus(deps) {
 
   // Screenshot mode: a read-only cover over T3's visible text (demoMode.js): stand-in thread
   // titles, projects, branches, machines, profiles, bot names and message
-  // text. Toggled in Settings -> t3+ or with Alt+Shift+D.
+  // text. Toggled in Settings -> dither-code or with Alt+Shift+D.
   const demo = createDemoMode(doc);
   const demoOn = () => state.settings.demo.enabled;
   const demoBots = (bots) => (demoOn() ? bots.map((b) => ({ ...b, titleLabel: demo.label("bot", b.titleLabel || "Bot") })) : bots);
@@ -668,7 +668,7 @@ export function createT3Plus(deps) {
     actions.setDemo(!demoOn());
   }
 
-  // When T3's thread details show "Usage limits", t3+ replaces its rows with
+  // When T3's thread details show "Usage limits", dither-code replaces its rows with
   // the pool chart of the provider in the composer (Codex or Claude), the same
   // card as on the home page. On the new-thread page the section is hidden by
   // CSS, because the widgets below the composer already show both pools.
@@ -726,7 +726,7 @@ export function createT3Plus(deps) {
     watcher.schedule();
   }
 
-  // Compact sidebar header: t3+ marks T3's logo row (the "T3 Code home" link's
+  // Compact sidebar header: dither-code marks T3's logo row (the "T3 Code home" link's
   // own wrapper, see findLogoRow) and CSS hides it; while the sidebar is open in
   // a chat, CSS also moves T3's own fixed sidebar control ([data-sidebar-control])
   // to the header, right before the breadcrumbs. Nothing is moved in the DOM: T3 keeps its button,
@@ -771,7 +771,7 @@ export function createT3Plus(deps) {
     }
   }
 
-  // An owned "t3+" entry after Appearance in T3's Settings sidebar. Opening it
+  // An owned "dither-code" entry after Appearance in T3's Settings sidebar. Opening it
   // is a view mode (see settingsSection.js); it closes on any T3 settings link
   // or when the path changes.
   const settingsNav = createSettingsNavItem(doc, () => {
@@ -791,7 +791,7 @@ export function createT3Plus(deps) {
     const path = routePath(win);
     if (settingsOpenAt !== null && settingsOpenAt !== path) settingsOpenAt = null;
     const anchor = SETTINGS_ROUTE.test(path) ? findSettingsNavAnchor(doc) : null;
-    // Opened from the toolbar icon (…/settings/appearance#t3plus): show t3+ once.
+    // Opened from the toolbar icon (…/settings/appearance#t3plus): show dither-code once.
     if (anchor && !openedFromHash && routeAnchor(win) === "#t3plus") {
       openedFromHash = true;
       settingsOpenAt = path;
@@ -830,7 +830,7 @@ export function createT3Plus(deps) {
     syncBackdropHosts(doc, state.settings.composerGradient.enabled);
     if (result.orphanEditors > 0 && !warnedOrphans) {
       warnedOrphans = true;
-      win.console?.warn?.("t3+: found a composer editor without T3's surface/body hooks. Update src/config.js selectors.");
+      win.console?.warn?.("dither-code: found a composer editor without T3's surface/body hooks. Update src/config.js selectors.");
     }
     syncSidebar(profile);
     if (state.group) assistantHome.sync();
@@ -964,12 +964,12 @@ export function createT3Plus(deps) {
         const url = win.URL.createObjectURL(blob);
         const link = doc.createElement("a");
         link.href = url;
-        link.download = `t3plus-settings-${new Date().toISOString().slice(0, 10)}.json`;
+        link.download = `dither-code-settings-${new Date().toISOString().slice(0, 10)}.json`;
         doc.body.append(link);
         link.click();
         link.remove();
         win.setTimeout(() => win.URL.revokeObjectURL(url), 5000);
-        state.message = "Exported your t3+ settings.";
+        state.message = "Exported your dither-code settings.";
       } catch (error) {
         state.message = error instanceof Error ? error.message : "Could not export.";
       }
@@ -989,7 +989,7 @@ export function createT3Plus(deps) {
     async reset() {
       await saveQueue.catch(() => {}); // wait for pending saves; a failure was already logged
       state.settings = await settingsStore.reset();
-      state.message = "t3+ appearance reset.";
+      state.message = "dither-code appearance reset.";
       render();
     },
 
@@ -1107,7 +1107,7 @@ export function createT3Plus(deps) {
 
   const bar = createProfileBar(doc, actions);
   // Streaming chat text lands inside T3's message list, which holds nothing
-  // t3+ decorates or measures: those mutations never schedule a check.
+  // dither-code decorates or measures: those mutations never schedule a check.
   let timeline = null;
   let timelineLookup = -Infinity;
   const isNoise = (node, record) => {
@@ -1133,7 +1133,7 @@ export function createT3Plus(deps) {
   // The pool graphs lead their Limits tab sections from the first frame, so T3's bars do not jump.
   const unmarkedUsage = `${T3_SELECTORS.threadDetailsCard} ${T3_SELECTORS.threadDetailsUsage}:not([${T3PLUS.usageHiddenAttr}])`;
   // Opening a shelf (Snoozed, Settled, Working) adds T3's rows at the list's
-  // default order, above the Routines, and shows rows t3+ hides. Placing them
+  // default order, above the Routines, and shows rows dither-code hides. Placing them
   // before the paint keeps them from flashing there and jumping down.
   const addsRows = (records) => Boolean(state.group) && (records ?? []).some((record) =>
     record.type === "childList" && [...record.addedNodes].some((node) =>

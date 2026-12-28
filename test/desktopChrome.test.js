@@ -8,7 +8,7 @@ import { createKeyStore } from "../src/storage.js";
 
 const storage = () => createStorage(createMemoryStore());
 
-test("get, set and remove behave like chrome.storage.local for the calls t3+ makes", async () => {
+test("get, set and remove behave like chrome.storage.local for the calls dither-code makes", async () => {
   const { local } = storage();
   assert.deepEqual(await local.get("a"), {});
   await local.set({ a: { n: 1, gone: undefined }, b: [2], c: undefined });
@@ -46,7 +46,7 @@ test("a failed write rejects and does not block the next one", async () => {
   assert.deepEqual(await local.get(["bad", "good"]), { good: 1 });
 });
 
-test("t3+'s stores, export and import run on it", async () => {
+test("dither-code's stores, export and import run on it", async () => {
   const from = storage();
   const to = storage();
   const key = "t3plus.settings.v1";
@@ -67,7 +67,7 @@ test("without IndexedDB, values last until the reload instead of failing", async
   assert.equal(warnings.length, 1);
 });
 
-test("the runtime serves t3+'s own files and refuses every message", async () => {
+test("the runtime serves dither-code's own files and refuses every message", async () => {
   const runtime = createRuntime("1.2.3");
   assert.equal(runtime.getURL("assets/x.svg"), "/t3plus/assets/x.svg");
   assert.equal(runtime.getURL("/assets/x.svg"), "/t3plus/assets/x.svg");

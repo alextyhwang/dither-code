@@ -94,7 +94,7 @@ export function createFloatingPreview({ win, doc }) {
       sync();
     });
   }
-  // Scrolling and resizing move a preview t3+ already decorates. With none,
+  // Scrolling and resizing move a preview dither-code already decorates. With none,
   // they change nothing here: chat scrolling (streaming autoscroll included)
   // would otherwise query the page every frame. New previews are found by the
   // app's DOM check, which also follows window resizes.
@@ -275,7 +275,7 @@ export function createFloatingPreview({ win, doc }) {
     /** The lowest bottom `card` (a thread-details card) can have while a
      * compact browser preview still fits below it at the card's width (up to
      * COMPACT_MAX_WIDTH) and the page's own ratio, or null when no browser
-     * preview t3+ manages shares its chat column. Tall details content, such
+     * preview dither-code manages shares its chat column. Tall details content, such
      * as the Assistant's tasks, ends here so the preview is not pushed beside
      * the card. Viewport coordinates; read after sync() measured T3's strip. */
     dockLimit(card) {

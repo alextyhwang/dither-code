@@ -11,7 +11,7 @@ import { createKeyStore } from "./storage.js";
 // project run by bots and every other project as plain code (see
 // docs/assistant-group.md). T3's thread list reads, top to bottom:
 //
-//   (Assistant)     a t3+ row for the Assistant's project, which opens its
+//   (Assistant)     a dither-code row for the Assistant's project, which opens its
 //                   new-thread draft, and the project's non-running threads under it
 //   (popped)         routines that finished or want the owner (unread result, a
 //                   question or approval, a failed run), until read
@@ -21,7 +21,7 @@ import { createKeyStore } from "./storage.js";
 //   Routines        every other bot row and scheduled thread, whichever project
 //                   it lives in, by attention and next run, in groups (its
 //                   project, or a group name its title starts with:
-//                   routineGroups.js); folds like T3's shelves. t3+ draws
+//                   routineGroups.js); folds like T3's shelves. dither-code draws
 //                   every routine here (a group's routines as tiles side by
 //                   side) and hides T3's own row for it, wherever T3 keeps it.
 //                   Earlier runs of a schedule that starts a new thread each
@@ -38,10 +38,10 @@ import { createKeyStore } from "./storage.js";
 // one of the group's skipTitlePrefixes. Running and waiting threads stay in
 // T3's Working shelf. A thread T3 snoozes or settles stays in that shelf.
 //
-// Rows stay T3's own: t3+ leaves them where they are in the DOM and orders them
+// Rows stay T3's own: dither-code leaves them where they are in the DOM and orders them
 // with CSS `order` (T3's list is a flex column), so T3's click, hover card,
 // context menu, drag, active state and status keep working. The Assistant's
-// row is t3+'s (it is the project, not a thread), and so is every routine out
+// row is dither-code's (it is the project, not a thread), and so is every routine out
 // of Working: a row or tile drawn from T3's hidden row (its live status) and
 // the bot feed, that opens the thread and passes a right-click to T3's row.
 // Drawn rows have fixed sizes, so T3 re-rendering a routine's row on a thread
@@ -94,17 +94,17 @@ export function rowShelf(thread) {
  *   now?: Date,
  * }} input
  * @returns {null | {
- *   header: { key, thread: null, label, status, current },       the Assistant (always drawn by t3+)
+ *   header: { key, thread: null, label, status, current },       the Assistant (always drawn by dither-code)
  *   working: number,                                             its threads running (or waiting)
  *   requests: { approvals, questions, attention, failed },        actionable work, when its kind is known
  *   openThreads: number,                                         inbox and Working, including read threads
  *   items: Array<{ key, thread, status, children, current, standIn, title, folded }>,   its non-running threads;
- *     standIn: drawn by t3+ from the feed
+ *     standIn: drawn by dither-code from the feed
  *   workingItems: Array<{ key, thread, status, children, current, standIn, title }>,   its running threads in Working;
- *     standIn: drawn by t3+ when T3's Working shelf is closed
+ *     standIn: drawn by dither-code when T3's Working shelf is closed
  *   routines: Array<{ key, thread, current, state, nextRunAt, standIn, label, status, line, badge, updatedAt,
  *     projectId, projectTitle, folded, popped }>,
- *     other bots and routines by attention, all drawn by t3+ (thread: T3's hidden row, or null);
+ *     other bots and routines by attention, all drawn by dither-code (thread: T3's hidden row, or null);
  *     popped: it finished or wants the owner, so it sits above the inbox, out of the section
  *   poppedRoutines: Array<routine>,                              the popped ones, in drawing order
  *   routineGroups: Array<{ id, label, routines }>,                the section, in groups
@@ -173,7 +173,7 @@ export function planAssistantGroup({
   };
   const rendered = new Set();
   const hidden = new Set(leftover ? [leftover.li] : []);
-  // Every routine out of Working is drawn by t3+ from T3's row (live status)
+  // Every routine out of Working is drawn by dither-code from T3's row (live status)
   // or, when T3 renders none, the feed; T3's own row is hidden.
   const routineOf = (key, thread, label, status) => {
     const entry = feedEntry(feed, key);
@@ -275,7 +275,7 @@ export function planAssistantGroup({
   items.splice(0, items.length, ...ranked.map(({ item }) => item));
   // The Working header remains visible when Assistant rows stay in it.
   // The Working shelf remains a first-class T3 section. Assistant rows are
-  // left there while running, so t3+ never hides its header here.
+  // left there while running, so dither-code never hides its header here.
 
   // The Assistant's face shows its threads' state: a request or failure first, then running work.
   const asks = requests.attention + requests.approvals + requests.questions;
@@ -399,7 +399,7 @@ export function findThreadList(inner, scan) {
  *   doc, list: Element | null, plan: ReturnType<typeof planAssistantGroup>,
  *   visible: boolean,               false while the active profile hides the Assistant
  *   botPrefs: Record<string, object>,
- *   text: (kind: "bot", value: string) => string,   t3+-drawn text, covered in screenshot mode
+ *   text: (kind: "bot", value: string) => string,   dither-code-drawn text, covered in screenshot mode
  *   onToggle: () => void, onToggleRoutines: () => void, onOpen: (key: string) => void,
  *   onOpenAssistant?: () => void,                    the Assistant's row: its project's draft
  *   routineVisible?: (routine) => boolean,          false where the active profile hides the routine
@@ -416,7 +416,7 @@ export function syncAssistantGroup({
   onToggleRoutines,
   onOpen,
   onOpenAssistant = () => {},
-  // T3's rows of routines are always hidden (t3+ draws them): visible unless a profile says otherwise.
+  // T3's rows of routines are always hidden (dither-code draws them): visible unless a profile says otherwise.
   routineVisible = () => true,
 }) {
   const root = list ?? doc;
@@ -532,7 +532,7 @@ export function syncAssistantGroup({
   }
   for (const el of root.querySelectorAll(".t3plus-bot-summary")) if (!owned.has(el)) el.remove();
   for (const el of root.querySelectorAll(`[${T3PLUS.subCountAttr}]`)) {
-    // T3's rows under Home and t3+'s drawn rows; T3's Working cards show T3's own counts.
+    // T3's rows under Home and dither-code's drawn rows; T3's Working cards show T3's own counts.
     const li = el.closest("li");
     const kept = li && (owned.has(li) || (lifted.has(li) && li.getAttribute(T3PLUS.groupAttr) === "item"));
     if (!kept) el.removeAttribute(T3PLUS.subCountAttr);
@@ -542,7 +542,7 @@ export function syncAssistantGroup({
 /**
  * T3's list items from its first shelf after Working (Snoozed or Settled) to
  * the end, in DOM order: they move below the Routines together, keeping T3's
- * sequence. Rows t3+ already placed and t3+'s own rows are skipped.
+ * sequence. Rows dither-code already placed and dither-code's own rows are skipped.
  */
 function laterShelves(list, lifted, owned) {
   const items = [...list.children];
@@ -716,7 +716,7 @@ function forwardContextMenu(doc, el, row) {
 }
 
 /**
- * A routine's row, drawn by t3+ wherever T3 keeps the thread: face, name,
+ * A routine's row, drawn by dither-code wherever T3 keeps the thread: face, name,
  * status or last activity, and the routine's second line. Opens the thread.
  */
 function routineStandIn(doc, h, list, routine, botPrefs, text, onOpen) {

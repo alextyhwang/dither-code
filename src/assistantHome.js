@@ -6,7 +6,7 @@ import { routePath, routeUrl } from "./route.js";
 // The Assistant's home: T3's new-thread draft of the Assistant's project
 // (docs/assistant-group.md). The Assistant row in the sidebar opens it, and
 // its headline greets the owner instead of asking "What should we build in
-// <project>?". t3+ never writes T3's draft store: it reads which draft T3 keeps
+// <project>?". dither-code never writes T3's draft store: it reads which draft T3 keeps
 // for the project, and when there is none it asks T3 for one through T3's own
 // New thread palette, choosing the project there, as the owner would.
 
@@ -186,9 +186,9 @@ export function createAssistantHome({ win, doc, group, environmentId, projectTit
 }
 
 /**
- * Keeps the sidebar where it is while T3 opens a thread from a t3+ row. T3
+ * Keeps the sidebar where it is while T3 opens a thread from a dither-code row. T3
  * scrolls the open thread's own row into view; for a routine that row sits in
- * the Settled shelf at the bottom, hidden by t3+, so the list would jump there.
+ * the Settled shelf at the bottom, hidden by dither-code, so the list would jump there.
  * Scrolls in the next `ms` are undone unless the owner scrolls first.
  */
 export function keepSidebarScroll(win, inner, ms = 1500) {

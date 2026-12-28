@@ -20,5 +20,5 @@ $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -Repetiti
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
   -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName "t3plus feeds" -Action $action -Trigger $trigger -Settings $settings `
-  -Description "Publishes the t3+ feeds (bots, home, Immich). Read-only on T3." -Force | Out-Null
+  -Description "Publishes the dither-code feeds (bots, home, Immich). Read-only on T3." -Force | Out-Null
 Write-Output "Registered 't3plus feeds' (every 2 minutes)"

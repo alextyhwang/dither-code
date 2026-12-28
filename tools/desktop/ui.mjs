@@ -1,4 +1,4 @@
-// What the installer looks like in a terminal: t3+'s name in dither pixels over
+// What the installer looks like in a terminal: dither-code's name in dither pixels over
 // its glow, a menu, and a small dither bar while something runs. Nothing waits
 // for an animation: the menu takes keys from its first frame, and a bar shows only
 // while its work does. Without a color terminal it is all plain lines.
@@ -11,20 +11,17 @@ while (BAYER.length < 8) {
   for (let y = 0; y < n * 2; y += 1) BAYER[y] = Array.from({ length: n * 2 }, (_, x) => 4 * old[y % n][x % n] + [[0, 2], [3, 1]][y < n ? 0 : 1][x < n ? 0 : 1]);
 }
 const NAME = [
-  "..##....######........",
-  "..##....######........",
-  "######......##....##..",
-  "######......##....##..",
-  "..##....######..######",
-  "..##....######..######",
-  "..##........##....##..",
-  "..##........##....##..",
-  "..####..######........",
-  "..####..######........",
+  "...#.#..#..#..............................#.....",
+  "...#....#..#..............................#.....",
+  ".###.#.###.###...##..#.#......###..##...###..##.",
+  "#..#.#..#..#..#.#..#.##......#....#..#.#..#.#..#",
+  "#..#.#..#..#..#.####.#...###.#....#..#.#..#.####",
+  "#..#.#..#..#..#.#....#.......#....#..#.#..#.#...",
+  ".###.#..##.#..#..###.#........###..##...###..###",
 ];
 const GLOW = [[4, 18, 66], [9, 48, 148], [43, 95, 208], [147, 168, 220]];
 const WHITE = [255, 255, 255];
-export const LOGO = { columns: 52, rows: 8 };
+export const LOGO = { columns: 60, rows: 8 };
 
 const esc = "\u001b[";
 const to256 = ([r, g, b]) => 16 + 36 * Math.round((r / 255) * 5) + 6 * Math.round((g / 255) * 5) + Math.round((b / 255) * 5);
@@ -35,7 +32,7 @@ export function logoFrame(ms, depth = 24) {
   const rise = 1 - (1 - Math.min(1, ms / 450)) ** 3;
   const left = Math.floor((columns - NAME[0].length) / 2);
   const pixel = (x, y) => {
-    if (NAME[y - 2]?.[x - left] === "#") return WHITE;
+    if (NAME[y - 4]?.[x - left] === "#") return WHITE;
     const far = Math.hypot((x - columns / 2 + 0.5) / (columns / 2), (rows * 2 + 1 - y) / (rows * 2 + 2));
     const level = (1.12 * rise - far + 0.05 * Math.sin(ms / 420 + x / 5)) * 4.4;
     const step = Math.floor(level + (BAYER[y % 8][x % 8] + 0.5) / 64);

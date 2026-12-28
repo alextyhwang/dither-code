@@ -34,7 +34,7 @@ export function findDetailsCard(doc, routeKey) {
   }) ?? null;
 }
 
-/** Where t3+ appends widgets inside a details card: the scroll area's content. */
+/** Where dither-code appends widgets inside a details card: the scroll area's content. */
 export function detailsContentHost(card) {
   const viewport = card?.querySelector('[data-slot="scroll-area-viewport"], [data-radix-scroll-area-viewport]');
   const measured = viewport?.firstElementChild;
@@ -48,7 +48,7 @@ export function detailsContentHost(card) {
 const draftKey = (draft) => `${draft.environmentId}:${draft.projectId}:${draft.threadId}:${draft.draftKey}`;
 
 /**
- * t3+'s widgets inside the Thread Details card of an Assistant project draft
+ * dither-code's widgets inside the Thread Details card of an Assistant project draft
  * or saved thread: tasks and the calendar. Other conversations keep their
  * native details untouched.
  *

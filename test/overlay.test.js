@@ -1,4 +1,4 @@
-// The overlay must stay small: t3+ decorates T3's own rows in place and adds
+// The overlay must stay small: dither-code decorates T3's own rows in place and adds
 // exactly one compact strip to the sidebar. These tests use T3's current card
 // row markup (SidebarThreadRow.tsx, card variant) and check content.css sizes.
 import assert from "node:assert/strict";
@@ -93,7 +93,7 @@ test("a marked bot row is decorated in place; untagged rows and row order are un
   botRow.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
   assert.equal(clicks, 1);
 
-  // The row itself remains T3-owned; t3+ adds only the avatar, no BOT pill or shortcut.
+  // The row itself remains T3-owned; dither-code adds only the avatar, no BOT pill or shortcut.
   const owned = botRow.querySelectorAll(`[${T3PLUS.ownedAttr}]`);
   assert.deepEqual([...owned].map((el) => el.className), ["t3plus-bot-avatar"]);
   for (const el of owned) assert.equal(el.getAttribute("aria-hidden"), "true");
@@ -101,7 +101,7 @@ test("a marked bot row is decorated in place; untagged rows and row order are un
   app.stop();
 });
 
-test("the profile strip is the only element t3+ adds to the sidebar, between T3's search and its list", async () => {
+test("the profile strip is the only element dither-code adds to the sidebar, between T3's search and its list", async () => {
   const dom = createDom("/env1/a1", cardSidebarHtml());
   const doc = dom.window.document;
   const { app } = createApp(dom, undefined, { remote: createFakeRemote(SAMPLE_CONFIG) });
@@ -121,7 +121,7 @@ test("the profile strip is the only element t3+ adds to the sidebar, between T3'
   assert.equal(strip.querySelectorAll("button").length, tabs.length + 1);
   assert.equal(doc.querySelectorAll(".t3plus-bot-shelf, [data-bot-key]").length, 0);
 
-  // Nothing else t3+ puts in the sidebar besides the strip and the bot row's own avatar.
+  // Nothing else dither-code puts in the sidebar besides the strip and the bot row's own avatar.
   const extras = [...inner.querySelectorAll(`[${T3PLUS.ownedAttr}], [id^="t3plus"], [class*="t3plus"]`)].filter((el) => !strip.contains(el));
   assert.deepEqual(extras.map((el) => el.className), ["t3plus-bot-avatar"]);
   for (const el of extras) assert.equal(el.closest("[data-sidebar-row]").getAttribute("data-sidebar-row"), "env1:bot1");

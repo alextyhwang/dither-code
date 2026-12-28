@@ -26,5 +26,5 @@ createServer(async (req, res) => {
     res.end(withAssistantIds(await readFile(join(root, "harness/index.html"), "utf8")));
   }
 }).listen(port, "127.0.0.1", () => {
-  console.log(`t3+ harness: http://127.0.0.1:${port}/settings/appearance`);
+  console.log(`dither-code harness: http://127.0.0.1:${port}/settings/appearance`);
 });

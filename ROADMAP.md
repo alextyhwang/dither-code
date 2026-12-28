@@ -1,4 +1,4 @@
-# t3+ roadmap
+# dither-code roadmap
 
 ## Done
 
@@ -12,7 +12,7 @@
 - [x] Server-owned profile definitions: read-only `t3plus.json` (control-thread
       design), fetched by a background worker from one exact URL; cached copy, local
       override and visible diagnostics when it is unreachable. No private RPC.
-- [x] Bot rows: exact `[[t3plus:bot:v1]]` title marker, decorated in place on T3's row
+- [x] Bot rows: exact `[[dither-code:bot:v1]]` title marker, decorated in place on T3's row
       (small icon with status dot, thin accent edge and wash, muted BOT tag with
       model/computer labels and child count). No shelf, rail or cloned rows.
       Per-bot presentation (incl. local icon upload) in Settings, keyed by
@@ -104,9 +104,9 @@
 
 **v0.15**:
 
-- [x] Own **t3+** entry in Settings; consolidated panel with an Advanced section.
+- [x] Own **dither-code** entry in Settings; consolidated panel with an Advanced section.
 - [x] Title first rows; Chat width and Chat text size.
-- [x] Extension icon (pixel plus) and a toolbar button that opens Settings → t3+.
+- [x] Extension icon (pixel plus) and a toolbar button that opens Settings → dither-code.
 - [x] New-thread hero centered; wider hero glow that shrinks smoothly into a thread.
 - [x] Performance pass (watcher noise filter, scoped popup observers, cached colors, PNG
       bot faces, on-screen-only feed polling, one-process publisher).

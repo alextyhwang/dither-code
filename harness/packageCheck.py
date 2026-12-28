@@ -1,6 +1,6 @@
 """Verify the actual release ZIP with synthetic sidebar data in Chromium.
 
-Usage: py -3.12 harness/packageCheck.py [release/t3plus-vVERSION.zip]
+Usage: py -3.12 harness/packageCheck.py [release/dither-code-vVERSION.zip]
 (defaults to the ZIP for package.json's version; `npm run release:check`).
 Reads only src/personal.js, never live feeds or credentials. All requests
 are intercepted. The real packaged content script renders the test controls.
@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parent.parent
 version = json.loads((root / 'package.json').read_text(encoding='utf-8'))['version']
-zip_path = sys.argv[1] if len(sys.argv) > 1 else root / 'release' / f't3plus-v{version}.zip'
+zip_path = sys.argv[1] if len(sys.argv) > 1 else root / 'release' / f'dither-code-v{version}.zip'
 # The Assistant ids and the fixture page, with those ids swapped in (harness/fixture.mjs).
 fixture = json.loads(subprocess.run(
     ['node', '--input-type=module', '-e', "import { readFileSync } from 'node:fs'; import { ASSISTANT_GROUP } from './src/personal.js'; import { withAssistantIds } from './harness/fixture.mjs'; "

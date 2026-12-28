@@ -1,4 +1,4 @@
-"""Draws the t3+ icon: a pixel-art plus with a dithered glow, on a 16x16 grid.
+"""Draws the dither-code icon: a pixel-art d with a dithered glow, on a 16x16 grid.
 
 One grid makes every file, so the SVG and the PNGs match pixel for pixel:
   icons/icon.svg                  source (crisp at any size)
@@ -12,14 +12,28 @@ from PIL import Image, ImageDraw
 
 GRID = 16
 BG = (13, 15, 26)  # near-black navy, like T3's dark theme
-# Plus tones, light at the top-left to deep at the bottom-right (the glow palette).
+# Letter tones, light at the top-left to deep at the bottom-right (the glow palette).
 TONES = [(186, 196, 255), (138, 152, 255), (99, 114, 255), (72, 86, 232)]
 GLOW = [(36, 44, 110), (52, 62, 150)]  # dithered halo, faint to brighter
 BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 
 
-def in_plus(x, y):
-    return (6 <= x <= 9 and 2 <= y <= 13) or (2 <= x <= 13 and 6 <= y <= 9)
+# A lowercase d: a round bowl and a stem, two cells thick so it holds at 16 px.
+LETTER = [
+    ".......##",
+    ".......##",
+    ".......##",
+    "..#######",
+    ".########",
+    "###...###",
+    "##.....##",
+    "##.....##",
+    "###...###",
+    ".########",
+    "..#######",
+]
+LEFT, TOP = 3, 2
+INK = {(x + LEFT, y + TOP) for y, row in enumerate(LETTER) for x, cell in enumerate(row) if cell == "#"}
 
 
 def cells():
@@ -28,17 +42,14 @@ def cells():
     for y in range(GRID):
         for x in range(GRID):
             t = (BAYER4[y % 4][x % 4] + 0.5) / 16
-            if in_plus(x, y):
-                # Diagonal ramp across the plus, dithered between neighbouring tones.
+            if (x, y) in INK:
+                # Diagonal ramp across the letter, dithered between neighbouring tones.
                 v = ((x - 2) + (y - 2)) / 22 * (len(TONES) - 1)
                 lo = int(v)
                 out[(x, y)] = TONES[min(len(TONES) - 1, lo + (1 if v - lo > t else 0))]
                 continue
-            # Halo: distance (in cells) to the plus, lit by an ordered dither.
-            d = min(
-                max(abs(x - min(max(x, 6), 9)), abs(y - min(max(y, 2), 13))),
-                max(abs(x - min(max(x, 2), 13)), abs(y - min(max(y, 6), 9))),
-            )
+            # Halo: distance (in cells) to the letter, lit by an ordered dither.
+            d = min(max(abs(x - ix), abs(y - iy)) for ix, iy in INK)
             if d == 1 and t < 0.55:
                 out[(x, y)] = GLOW[1]
             elif d == 2 and t < 0.22:
@@ -54,7 +65,7 @@ def svg(lit):
     rects = "".join(f'<rect x="{x}" y="{y}" width="1" height="1" fill="{hexrgb(c)}"/>' for (x, y), c in sorted(lit.items()))
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="128" height="128" shape-rendering="crispEdges">'
-        '<title>t3+</title>'
+        '<title>dither-code</title>'
         '<defs><clipPath id="r"><rect width="16" height="16" rx="3.5"/></clipPath></defs>'
         f'<g clip-path="url(#r)"><rect width="16" height="16" fill="{hexrgb(BG)}"/>{rects}</g>'
         "</svg>\n"

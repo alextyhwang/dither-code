@@ -1,27 +1,29 @@
-# dither-code - a companion extension and frontend for T3 Code
+# dither-code: a companion extension and frontend for T3 Code
 
-[![Latest release](https://img.shields.io/github/v/release/alextyhwang/t3plus?display_name=tag&sort=semver&color=766dff)](https://github.com/alextyhwang/t3plus/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/alextyhwang/dither-code?display_name=tag&sort=semver&color=766dff)](https://github.com/alextyhwang/dither-code/releases/latest)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-766dff)](LICENSE)
 
-'dither-code' (formerly t3+) companion for [T3 Code](https://t3.codes), created and
+dither-code (formerly t3+) is an unofficial companion for [T3 Code](https://t3.codes), created and
 maintained by [Alex Wang](https://github.com/alextyhwang). It adds a pixel-art glow, usage
 widgets, bot threads, sidebar profiles, a screenshot mode and a browser preview while leaving
-T3's own data untouched.
+T3's own data untouched. It is not a fork: it is a browser extension, plus an experimental custom
+frontend for the desktop app.
 
-This is the canonical repository for t3+. Forks and improvements are welcome for noncommercial
+This is the canonical repository for dither-code. Forks and improvements are welcome for noncommercial
 use. Please keep the `Required Notice` from [LICENSE](LICENSE) in every shared copy.
 
-![A short t3+ walkthrough showing the new-thread page and a thread](docs/images/demo.gif)
+![A short dither-code walkthrough showing the new-thread page and a thread](docs/images/demo.gif)
 
-<sub>The names and usage numbers in these pictures are made up. t3+ is not made by or affiliated
+<sub>The names and usage numbers in these pictures are made up. dither-code is not made by or affiliated
 with the T3 Code team.</sub>
 
 ## What it adds
 
 ### Usage you can read at a glance
 
-T3's Usage page gets one panel per provider, with every limit as a compact dithered bar. Set up
-the [usage feed](docs/setup.md) and each panel can show the Claude or Codex pool, a forecast at
+T3's Usage page gets one panel per provider, with every limit as a compact dithered bar. That works
+as soon as you install it. The graphs and cards below need more: a [usage feed](docs/setup.md) you
+host yourself and a build from source, in the browser only. With the feed, each panel can show the Claude or Codex pool, a forecast at
 your usual pace, a tokens-per-day heatmap and T3's usage and spend charts. Optional Weather and
 Status cards sit under the new-thread composer, and the current provider's pool appears in thread
 details.
@@ -30,7 +32,7 @@ details.
 
 ### A calmer sidebar
 
-- **Bots.** Add `[[t3plus:bot:v1]]` to a thread title and it becomes a chat contact with a pixel
+- **Bots.** Add `[[dither-code:bot:v1]]` to a thread title and it becomes a chat contact with a pixel
   face, a clean name and the work or next run that matters most.
 - **Profiles.** Tabs such as All, Work and Personal hide everything outside the selected profile.
   Right-click a thread or project to move it.
@@ -57,17 +59,17 @@ before you share it.
 
 ### Settings that stay yours
 
-The t3+ page in T3's Settings has a live preview and a switch for each feature. Settings stay in
+The dither-code page in T3's Settings has a live preview and a switch for each feature. Settings stay in
 your browser, with a copy in Chrome Sync and T3's page storage so a reinstall keeps them.
 
-![The t3+ settings page](docs/images/settings.png)
+![The dither-code settings page](docs/images/settings.png)
 
 ## Install
 
 You need [Node](https://nodejs.org) 20 or newer. The recommended first install is one command.
 
 ```sh
-npx t3plus
+npx dither-code
 ```
 
 The installer asks where you use T3 Code, then sets up the browser, the desktop app or both. Run
@@ -76,32 +78,38 @@ the same command for updates. Add `remove` to undo it all.
 ### Browser
 
 ```sh
-npx t3plus browser
+npx dither-code browser
 ```
 
 This works with Chrome, Helium, Ardia, Arc, Dia, Edge, Brave and other Chromium browsers. The
 installer puts the extension files in place, opens the browser's extension page and tells you the
-one step the browser still requires. To install by hand, download the [latest release](https://github.com/alextyhwang/t3plus/releases/latest), unzip it, choose **Load unpacked** in
+one step the browser still requires. To install by hand, download the [latest release](https://github.com/alextyhwang/dither-code/releases/latest), unzip it, choose **Load unpacked** in
 `chrome://extensions`, and reload `https://app.t3.codes`.
 
 ### T3 Code desktop app
 
 ```sh
-npx t3plus desktop
+npx dither-code desktop
 ```
 
 The desktop build is experimental for macOS and Windows. Read [the desktop safety notes](docs/desktop.md)
 before installing because a custom frontend has the app's full access. Run the same command after a
-T3 Code or t3+ update.
+T3 Code or dither-code update.
 
 ### Browser and desktop together
 
 ```sh
-npx t3plus
+npx dither-code
 ```
 
 The installer asks which surfaces you want and keeps the same settings where the two builds share a
-feature. `npx t3plus remove` switches T3 back and removes the files it created.
+feature. `npx dither-code remove` switches T3 back and removes the files it created.
+
+### Coming from t3+
+
+dither-code is the same project under a new name. Run `npx dither-code` once: it updates the copy you
+already have and keeps your settings. Bot threads marked `[[t3plus:bot:v1]]` still work, and some
+folders and feed files keep `t3plus` in their names so existing setups don't break.
 
 ## Integrations
 
@@ -120,6 +128,15 @@ The desktop build is different. A custom frontend has the access T3 gives its ow
 including conversations, connected computers and commands. Read [docs/desktop.md](docs/desktop.md)
 and continue only if you trust the code.
 
+## Building from source
+
+```sh
+npm install
+npm run build
+```
+
+Then choose **Load unpacked** in `chrome://extensions` and pick `dist/`.
+
 ## Development
 
 | Command | What it does |
@@ -131,14 +148,14 @@ and continue only if you trust the code.
 | `npm run verify` | Build and test before committing |
 | `npm run harness` | Serve the T3-shaped harness |
 | `npm run screenshots` | Render harness scenarios to `harness/out/` |
-| `npm run release:package` | Build `release/t3plus-vX.Y.Z.zip` |
+| `npm run release:package` | Build `release/dither-code-vX.Y.Z.zip` |
 | `npm run release:check` | Check the release ZIP against the harness |
 
-Every T3 selector t3+ depends on is in `src/config.js`. When T3 changes its markup, start there.
+Every T3 selector dither-code depends on is in `src/config.js`. When T3 changes its markup, start there.
 Changes are in [CHANGELOG.md](CHANGELOG.md) and plans are in [ROADMAP.md](ROADMAP.md).
 
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE) permits noncommercial use, forks and changes. If you share
-t3+ or a fork, keep every `Required Notice:` line from [LICENSE](LICENSE) so the project is
+dither-code or a fork, keep every `Required Notice:` line from [LICENSE](LICENSE) so the project is
 credited. Commercial use, including use by a company for its business, requires separate permission.

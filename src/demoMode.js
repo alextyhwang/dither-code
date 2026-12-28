@@ -39,7 +39,7 @@ export function createDemoMode(doc) {
     node.nodeValue = fake;
   }
 
-  /** Visible text nodes under `root`, skipping t3+'s own nodes and editable text. */
+  /** Visible text nodes under `root`, skipping dither-code's own nodes and editable text. */
   function eachText(root, fn) {
     if (!root) return;
     const walker = doc.createTreeWalker(root, SHOW_TEXT);
@@ -133,7 +133,7 @@ export function createDemoMode(doc) {
           if (!thread) return named("project")(value); // a project folder or a thread group
           // The title comes before the project in the label; a cut-off label still opens with it.
           const isTitle = aria === core || aria.startsWith(`${core},`);
-          if (isTitle && bot) return value; // t3+ shows the bot's own stand-in
+          if (isTitle && bot) return value; // dither-code shows the bot's own stand-in
           if (isTitle) return named("title")(value);
           if (core === project) return named("project")(value);
           // On the last line, a leading icon means the machine; otherwise it is a branch.
@@ -286,7 +286,7 @@ export function createDemoMode(doc) {
     applyPopups() {
       if (active) popups();
     },
-    /** A stand-in for labels t3+ draws itself (profiles, bots). */
+    /** A stand-in for labels dither-code draws itself (profiles, bots). */
     label(kind, real) {
       return book.fake(kind, real);
     },

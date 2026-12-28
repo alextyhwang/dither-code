@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
-  <!-- Original t3+ artwork. Static radial fields, with a quiet center for text. -->
+  <!-- Original dither-code artwork. Static radial fields, with a quiet center for text. -->
   <defs>
     <radialGradient id="teal" cx="0.06" cy="0.9" r="0.85">
       <stop stop-color="#59b8a8"/>

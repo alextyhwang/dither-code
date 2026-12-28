@@ -3,7 +3,7 @@
 // chats: each group under its name, its routines as tiles (the routine's face
 // and a short name) in a grid every group shares. A routine joins the group
 // of its T3 project, unless its name starts with one of the owner's group
-// names (Settings > t3+ > Routine groups, settings.routines.groupRules), which
+// names (Settings > dither-code > Routine groups, settings.routines.groupRules), which
 // make a group of their own across projects: "Reports" takes "Reports · Daily
 // sales" and "Reports · Weekly" out of their projects' groups.
 // Pure: nothing here touches the DOM.

@@ -1,14 +1,14 @@
 <!doctype html>
 <!--
-  t3+ visual harness: a static TEST FIXTURE shaped like T3 Code, not a product UI.
+  dither-code visual harness: a static TEST FIXTURE shaped like T3 Code, not a product UI.
   It reproduces T3's own layout (header, narrow sidebar with card rows, conversation
-  pane, composer) so screenshots show t3+ as the small overlay it is. Markup follows
+  pane, composer) so screenshots show dither-code as the small overlay it is. Markup follows
   pingdotgg/t3code (SidebarThreadRow.tsx card variant, ui/sidebar.tsx, ChatComposer /
   ComposerSurface); theme tokens are the dark values app.t3.codes serves (2026-11-11).
-  Nothing here is t3+ UI: everything t3+ adds comes from /dist/content.{js,css}.
+  Nothing here is dither-code UI: everything dither-code adds comes from /dist/content.{js,css}.
   Run: npm run harness, then open
     /env1/a1               a thread page
-    /settings/appearance   Settings -> Appearance (t3+ section is appended)
+    /settings/appearance   Settings -> Appearance (dither-code section is appended)
     /usage                 T3's Usage page chart (UsageProviderChart.tsx markup, synthetic data)
   Query: ?seed=<settings json>  ?config=<t3plus.json>  ?view=<profile view json>  ?bots=<json>  ?light
          ?group   adds the Assistant group fixture: more "ops" threads and a Settled shelf. bot1, p-ops
@@ -18,7 +18,7 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="utf-8" />
-    <title>T3 Code (t3+ harness)</title>
+    <title>T3 Code (dither-code harness)</title>
     <style>
       :root {
         --background: #fff; --foreground: oklch(14.5% 0 0); --card: #fff; --card-foreground: oklch(14.5% 0 0);
@@ -121,7 +121,7 @@
       .trail { display: inline-flex; flex: none; align-items: center; gap: 0.25rem; margin-left: auto; color: color-mix(in srgb, var(--sidebar-muted-foreground) 70%, transparent); }
       .trail svg.i { width: 0.875rem; height: 0.875rem; }
 
-      /* Settings sidebar (no thread rows: t3+ adds nothing here). */
+      /* Settings sidebar (no thread rows: dither-code adds nothing here). */
       .settings-nav { display: flex; flex-direction: column; gap: 1px; padding: 0 var(--sidebar-content-inset); }
       .settings-nav a { display: flex; height: 2rem; align-items: center; gap: 0.5rem; padding: 0 0.5rem; border-radius: 0.375rem;
         color: var(--sidebar-muted-foreground); font-size: 0.875rem; font-weight: 500; text-decoration: none; }
@@ -311,7 +311,7 @@
         { key: "env1:g1", seen: true, project: "github", fav: ["GB", "#4b5563"], title: "Sidebar redesign review", time: "1d" },
       ];
       // Assistant group fixture: threads the "ops" bot (env1:bot1) started, mixed into T3's list
-      // the way T3 orders them, plus a Settled shelf. t3+ lifts the ops rows under the bot.
+      // the way T3 orders them, plus a Settled shelf. dither-code lifts the ops rows under the bot.
       if (params.has("group")) {
         THREADS.splice(7, 0,
           { key: "env1:o1", project: "ops", fav: ["OP", "#0e9f6e"], title: "Draft the release notes", status: ["working", "Working", "2m"], branch: "main" },

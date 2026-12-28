@@ -1,4 +1,4 @@
-"""Settings shared by the t3+ feed publishers.
+"""Settings shared by the dither-code feed publishers.
 
 Each value comes from an environment variable, else from the untracked
 server/config.local.json next to this file, else a default:

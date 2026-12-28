@@ -5,7 +5,7 @@
 // Run it on both T3 web builds, which render different row markup:
 //   https://app.t3.codes/          (Latest)
 //   https://nightly.app.t3.codes/  (Nightly: wrapped top line, h-5 title line, dir on <html>)
-// Nothing is written to T3; t3+ settings live in the stub for this tab only.
+// Nothing is written to T3; dither-code settings live in the stub for this tab only.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { FETCH_ENDPOINTS } from "../src/hosts.js";
@@ -40,10 +40,10 @@ const evaluate = async (expression) => {
   return result.result.value;
 };
 
-// A fresh page, so no earlier t3+ copy is running. The session that sent the
+// A fresh page, so no earlier dither-code copy is running. The session that sent the
 // reload can hang on later evaluations, so a new one is attached, and each
 // poll gets its own short deadline.
-// A background tab pauses requestAnimationFrame, so t3+ would never render.
+// A background tab pauses requestAnimationFrame, so dither-code would never render.
 await cdp.send("Target.activateTarget", { targetId: args.target });
 await cdp.send("Page.reload", {}, sessionId);
 await cdp.send("Target.detachFromTarget", { sessionId });
@@ -55,7 +55,7 @@ await new Promise((resolve) => setTimeout(resolve, 1500));
 const origin = await evaluate("location.origin");
 assert.match(origin, /^https:\/\/(nightly\.)?app\.t3\.codes$/, "Only a T3 tab");
 
-// Other extensions in the shared browser may adopt their own stylesheets; t3+ never does.
+// Other extensions in the shared browser may adopt their own stylesheets; dither-code never does.
 const foreign = await evaluate("(() => { const n = document.adoptedStyleSheets.length; document.adoptedStyleSheets = []; return n; })()");
 await evaluate(`(() => {
   const feeds = ${JSON.stringify(feeds)};
