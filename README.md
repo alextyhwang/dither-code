@@ -8,13 +8,12 @@ frontend for [T3 Code](https://t3.codes). It adds a pixel-art interface with the
 widgets, activity graphs, bot threads, sidebar profiles, screenshot mode, and a browser preview.
 It decorates T3's existing interface and leaves T3's own data untouched.
 
-## Launch preview
+<p align="center">
+  <img src="docs/images/dither-code-launch.gif" alt="dither-code themes, widgets and activity" width="100%">
+</p>
 
-![dither-code launch video showing animated themes, widgets and activity](docs/images/dither-code-launch.gif)
-
-The preview shows the theme switcher, activity states, widgets, and readable usage bars. Names and
-usage numbers in the preview are made up. dither-code is not made by or affiliated with the T3 Code
-team.
+<sub>Names and usage numbers in the preview are made up. dither-code is not made by or affiliated
+with the T3 Code team.</sub>
 
 ## Install
 
@@ -74,6 +73,14 @@ dither-code > More options > Predicted resets**.
 The desktop build has the access T3 grants its own interface, including conversations, connected
 computers, and commands. Read [docs/desktop.md](docs/desktop.md) before using it.
 
+## Roadmap
+
+The current release includes themes, home widgets, bot threads, profiles, screenshot mode, the
+floating browser preview, the Assistant group, and the `npx dither-code` installer. Next priorities
+are a lighter glow transition, a pull requests widget, profile improvements, and small CSS polish.
+The project stays read-only toward T3, uses explicit hosts, avoids continuous repainting, and keeps
+the overlay minimal.
+
 ## Building and developing
 
 ```sh
@@ -96,7 +103,7 @@ Then load `dist/` as an unpacked extension in `chrome://extensions`.
 | `npm run release:check` | Check the release ZIP against the harness |
 
 T3 selectors live in `src/config.js`. Changes are recorded in [CHANGELOG.md](CHANGELOG.md), and
-planned work is tracked in [ROADMAP.md](ROADMAP.md). Additional operational references cover the
+additional operational references cover the
 [floating preview](docs/floating-preview.md), [assistant group](docs/assistant-group.md), and
 [performance notes](docs/notes/PERFORMANCE.md).
 

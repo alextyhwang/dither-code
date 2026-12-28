@@ -1,6 +1,6 @@
 # Changelog
 
-Short history of dither-code releases (called t3+ before 0.32.0). Details live in README.md; plans in ROADMAP.md.
+Short history of dither-code releases (called t3+ before 0.32.0). Details and the roadmap live in README.md.
 
 ## 0.33.0 (2026-12-28)
 
