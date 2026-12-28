@@ -36,8 +36,17 @@
 ## Releasing
 
 1. Bump the version in `package.json`, `package-lock.json` and `manifest.json`, and add
-   a `## X.Y.Z (date)` section to `CHANGELOG.md`; the release notes come from it.
-2. Run `npm run verify`, then `npm run release:package` to build
+   a `## X.Y.Z (date)` section to `CHANGELOG.md`.
+2. Write the release page, `docs/releases/X.Y.Z.md`. **Every release has one, with pictures and
+   a graph.** It is what people read on GitHub, so write it for someone who has never seen the code:
+   - one or two sentences first: what is new and why it helps;
+   - a new picture or GIF of each visible change (made-up data only, never a real account's);
+   - a graph of something true and measured or counted, such as steps, speed or size before and
+     after: `npm run release:graph -- "Title" "0.32=7" "0.33=1"` draws `X.Y.Z-graph.svg`;
+   - short bullets under `## New`, `## Better` and `## Fixed`, no file names or internal words.
+   `npm run release:page` checks it. Tests, packaging and publishing all fail without it.
+   Example: `docs/releases/0.33.0.md`. After publishing, open the release and look at it.
+3. Run `npm run verify`, then `npm run release:package` to build
    `release/dither-code-vX.Y.Z.zip`, and `npm run release:check` to load that ZIP in
    Chromium against the harness fixture.
 

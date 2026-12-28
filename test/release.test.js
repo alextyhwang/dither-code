@@ -19,8 +19,10 @@ test("release metadata validates matching versions and uses only that changelog 
   try {
     const info = await releaseInfo(f.cwd);
     assert.deepEqual(info, { version: "1.2.3", tag: "v1.2.3", changes: "- Fixed it." });
-    assert.match(releaseNotes(info), /^- Fixed it\./);
-    assert.ok(releaseNotes(info).includes(INSTALL_COMMAND));
+    const notes = releaseNotes(info, "The page.");
+    assert.match(notes, /^The page\./);
+    assert.match(notes, /<summary>Every change<\/summary>\s+- Fixed it\./);
+    assert.ok(notes.includes(INSTALL_COMMAND));
     await writeFile(join(f.cwd, "manifest.json"), '{"version":"1.2.4"}');
     await assert.rejects(releaseInfo(f.cwd), /versions must match/);
     await writeFile(join(f.cwd, "package.json"), '{"version":"1.2.4"}');
