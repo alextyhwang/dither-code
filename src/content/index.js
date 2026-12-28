@@ -27,6 +27,7 @@ import { createSettingsStore } from "../settings.js";
 import { HOME_FEED_ENDPOINT } from "../hosts.js";
 import { ASSISTANT_GROUP, TASKS_BASE } from "../personal.js";
 import { STORAGE_KEYS } from "../config.js";
+import { createResetSignal } from "../resetSignal.js";
 
 const area = chrome.storage.local;
 const sync = chrome.storage.sync;
@@ -105,6 +106,7 @@ const app = createT3Plus({
   botFeed: createBotFeed({ area, fetchRemote }),
   // Without a feed (FEED_BASE), the graphs use what T3's Usage page showed.
   homeFeed: HOME_FEED_ENDPOINT ? createHomeFeed({ area, fetchRemote }) : createPageUsage({ area }),
+  resetSignal: createResetSignal({ area, runtime: chrome.runtime }),
   assistantGroup: ASSISTANT_GROUP,
   // Tasks and Calendar need a task API (TASKS_BASE); without one they stay off.
   calendarFeed: TASKS_BASE ? createCalendarFeed({

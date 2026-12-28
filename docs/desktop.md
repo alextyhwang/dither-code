@@ -105,7 +105,7 @@ Frontend** before `--remove`. From a checkout, `npm install` and `npm run build:
 | Glow, wallpapers, your own image, glass composer | Yes |
 | Bot rows, routines, title-first rows | Yes. Bot status text needs the feeds, see below |
 | Usage page panels and charts, with their switches | Yes |
-| Codex and Claude pools, Activity and Usage graphs | Yes, from T3's own Usage page |
+| Codex and Claude pools, Activity and Usage graphs | Yes, from T3's own Usage page. Predicted resets are off in the desktop build |
 | Screenshot mode, dither-code Settings, Export and Import | Yes |
 | Profile tabs | With a local `t3plus.json` pasted in dither-code Settings |
 | Compact sidebar header | No. The app's top row holds the macOS window buttons and moves the window |

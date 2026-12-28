@@ -51,6 +51,8 @@ const PROVIDER_COLORS = {
 const PROVIDER_LABELS = { codex: "Codex", claude: "Claude", grok: "Grok", cursor: "Cursor", opencode: "OpenCode", antigravity: "Antigravity", pi: "Pi" };
 /** Pool line colors: blue for Codex, T3's Claude orange for Claude. */
 const POOL_COLORS = { codex: "#6f9cf5", claude: "#d97757" };
+/** An announced Codex reset and all that follows from it: a guess, so never the pool's own color (also in content.css). */
+const GUESS_COLOR = "#c084fc";
 
 /** The heatmap's dither masks, one per level, made once. */
 const HEAT_MASKS = HEAT_DENSITY.map(bayerMaskUrl);
@@ -64,6 +66,9 @@ const fmtDay = (key) => {
   const [, m, d] = key.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}`;
 };
+const fmtDateTime = (ms) => new Date(ms).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const gainText = (group) => `${group.predicted ? "~" : ""}+${formatPercent(group.amount)}`;
+
 const fmtWhen = (ms, now) => {
   const d = new Date(ms);
   const sameDay = new Date(now).toDateString() === d.toDateString();
@@ -225,7 +230,7 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
     if (session && !session.unlimited && session.out === session.limited) return warn("5h limit reached");
     if (blocked && !(runsOutAt && runsOutAt < blocked.from)) return warn(`Hits 5h limit ${when(blocked.from)}`);
     if (runsOutAt) return warn(`Runs out ${when(runsOutAt)}`);
-    return h("span", { class: "t3plus-w-muted", text: "Lasts the week" });
+    return h("span", { class: "t3plus-w-muted", text: pool.needsReset ? "Lasts if the reset lands" : "Lasts the week" });
   }
 
   /** Tooltip rows: each account's 5-hour session. */
@@ -310,7 +315,11 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       const line = (points) => points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)} ${y(p.left).toFixed(1)}`).join("");
       const area = (points) => `${line(points)}L${x(points.at(-1).t).toFixed(1)} ${H}L${x(points[0].t).toFixed(1)} ${H}Z`;
       const recorded = clipSeries(pool.recorded, from, until);
-      const projected = clipSeries(pool.projected, from, until);
+      const announced = pool.resets.find((g) => g.announced);
+      const split = announced ? pool.projected.findIndex((p) => p.t >= announced.at) : -1;
+      const sure = split < 1 ? pool.projected : [...pool.projected.slice(0, split), { t: announced.at, left: pool.projected[split - 1].left }];
+      const projected = clipSeries(sure, from, until);
+      const guessed = split < 1 ? [] : clipSeries([{ t: announced.at, left: pool.projected[split].left }, ...pool.projected.slice(split)], from, until);
       const ticks = axisTicks(from, until);
       const nowVisible = pool.now >= from && pool.now <= until;
       const shapes = [
@@ -329,7 +338,9 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       };
       addSeries(recorded, "", { fillAlpha: 0.85 });
       addSeries(projected, "-projected", { fillAlpha: 0.4, lineAlpha: 0.8, dashed: true });
+      addSeries(guessed, "-guess", { color: GUESS_COLOR, fillAlpha: 0.22, lineAlpha: 0.9, dashed: true });
       if (nowVisible) shapes.push(svgEl("path", { d: `M${x(pool.now).toFixed(1)} 0V${H}`, class: "t3plus-w-now", "vector-effect": "non-scaling-stroke" }));
+      if (announced && announced.at >= from && announced.at <= until) shapes.push(svgEl("path", { d: `M${x(announced.at).toFixed(1)} 0V${H}`, class: "t3plus-w-guess-line", "vector-effect": "non-scaling-stroke" }));
       svg.replaceChildren(...shapes.filter(Boolean));
 
       // A label by an edge hangs inward from its time, so the card never cuts it.
@@ -345,7 +356,7 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       labels.replaceChildren(...[
         label(pool.now, "t3plus-w-now-label", "Now"),
         // One label per group of resets that land together (homeData groupResets).
-        ...pool.resets.filter((g) => g.amount >= pool.cap * 0.04).map((g) => label(g.at, "t3plus-w-refill", `+${formatPercent(g.amount)}`, resetTitle(g))),
+        ...pool.resets.filter((g) => g.announced || g.amount >= pool.cap * 0.04).map((g) => label(g.at, g.predicted ? "t3plus-w-refill t3plus-w-guess" : "t3plus-w-refill", g.announced ? "Predicted" : gainText(g), resetTitle(g))),
         blocked && x(blockTo) - x(blockFrom) >= 12 ? label((blockFrom + blockTo) / 2, "t3plus-w-session-label", "5h") : null,
       ].filter(Boolean));
       axis.replaceChildren(...ticks.map((tick) => h("span", { style: `left:${(tick.frac * 100).toFixed(2)}%`, text: tick.text })));
@@ -356,6 +367,8 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
     draw();
     attachPoolZoom(kind, poolPlot, draw);
     const points = [...pool.recorded.map((p) => ({ ...p, projected: false })), ...pool.projected.slice(1).map((p) => ({ ...p, projected: true }))];
+    const guessFrom = pool.resets.find((g) => g.announced)?.at ?? Infinity;
+    const guessAt = (t) => t >= guessFrom;
     plotHovers.set(poolPlot, (at) => {
       const t = from + at * (until - from);
       let best = points[0];
@@ -370,12 +383,17 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       const sessions = best.t === pool.now && pool.session ? sessionRows(pool.session, pool.now).map((row) => ({ ...row, name: `${row.name}${row.name === "No session limit" ? "" : " 5-hour"}` })) : [];
       return {
         frac: Math.max(0, Math.min(1, frac(best.t))),
-        dots: [{ y: y(best.left) / H, color }],
+        dots: [{ y: y(best.left) / H, color: guessAt(best.t) ? GUESS_COLOR : color }],
         content: {
           label: `${fmtWhen(best.t, pool.now)}${best.t === pool.now ? " · now" : best.projected ? " · projected" : ""}`,
           rows: [
-            { name: "Left", value: `${formatPercent(best.left)} of ${formatPercent(pool.cap)}`, color },
+            { name: "Left", value: `${formatPercent(best.left)} of ${formatPercent(pool.cap)}`, color: guessAt(best.t) ? GUESS_COLOR : color },
             ...resets.map((r) => ({ name: `${r.label || "Account"} reset${resets.length > 1 ? ` ${fmtWhen(r.at, pool.now)}` : ""}`, value: `+${formatPercent(r.amount)}` })),
+            ...(group?.announced ? [
+              { name: `${group.announced.kind || "Codex"} reset, ${group.announced.late ? "running late" : "predicted"}`, value: `${gainText(group)} · ${group.announced.late ? "any time now" : `~${when(group.at)}`}` },
+              { name: "Announced for", value: when(group.announced.announcedAt) },
+              { name: "Next weekly resets", value: `~${fmtDateTime(group.announced.nextAt)}` },
+            ] : []),
             ...(best.projected && best.left <= 0 ? [{ name: "Status", value: "Week used up" }] : []),
             ...(inBlock ? [{ name: "5-hour limit", value: `all at limit · back ${when(blocked.to)}`, color: "var(--warning, #f59e0b)" }] : []),
             ...sessions,
@@ -390,13 +408,37 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       h("span", { class: "t3plus-w-muted", text: `left of ${formatPercent(pool.cap)}` }),
       // The Limits page names the provider above the graph, so its card needs no header row.
       detailed ? h("span", { class: "t3plus-w-pool-status" }, [status]) : null,
-      pool.nextRefill ? h("span", { class: "t3plus-w-next", title: resetTitle(pool.nextRefill, "Next weekly reset") }, [`+${formatPercent(pool.nextRefill.amount)} `, h("span", { class: "t3plus-w-muted", text: fmtWhen(pool.nextRefill.at, pool.now) })]) : null,
+      pool.nextRefill ? nextReset(pool, detailed) : null,
     ]);
     if (detailed) return h("div", { class: `t3plus-w-pool t3plus-w-${kind}` }, [head, poolPlot, axis]);
     return card(`pool t3plus-w-${kind}`, title, "gauge", [readAtNote(feed, kind, now) ?? status], [head, poolPlot, axis]);
   }
 
+  /** The header's next reset. A predicted one links to the post that announced it; the wide graph also has room for the weekly reset after it. */
+  function nextReset({ nextRefill: next, now }, detailed) {
+    const reset = next.announced;
+    const when = fmtWhen(next.at, now);
+    const time = !next.predicted ? when : reset?.late ? "reset due" : `~${when}`;
+    const after = detailed && reset ? `, next weekly ~${new Date(reset.nextAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "";
+    const url = next.announced?.url;
+    return h(url ? "a" : "span", { class: next.predicted ? "t3plus-w-next t3plus-w-next-guess" : "t3plus-w-next", title: resetTitle(next, "Next weekly reset"), ...(url ? { href: url, target: "_blank", rel: "noopener noreferrer" } : {}) }, [
+      // The narrow cards say "Predicted" on the graph only.
+      detailed && next.predicted ? h("span", { class: "t3plus-w-guess", text: "Predicted reset" }) : null,
+      `${gainText(next)} `,
+      h("span", { class: "t3plus-w-muted", text: time + after }),
+    ]);
+  }
+
   function resetTitle(group, heading = "Weekly reset") {
+    const reset = group.announced;
+    if (reset) {
+      return [
+        reset.late ? `${reset.kind || "Codex"} reset for everyone: running late, any time now` : `${reset.kind || "Codex"} reset for everyone, predicted ~${fmtDateTime(reset.at)}`,
+        `Announced for ${fmtDateTime(reset.announcedAt)}`,
+        `Every account's next weekly reset, predicted: ~${fmtDateTime(reset.nextAt)}`,
+        ...(reset.source ? [`Via ${reset.source}`] : []),
+      ].join("\n");
+    }
     if (group.parts.length === 1) return `${group.parts[0].label || "Account"}: ${heading.toLowerCase()}`;
     return [`${heading}s`, ...group.parts.map((r) => `${r.label || "Account"} +${formatPercent(r.amount)} ${fmtWhen(r.at, group.at)}`)].join("\n");
   }
@@ -511,8 +553,9 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
     /** @param {{ feed, profile: object | null, now?: Date }} model */
     update(model) {
       const now = model.now ?? new Date();
+      const feed = model.predictedResets === false && model.feed ? { ...model.feed, codexReset: null, claudeReset: null } : model.feed;
       const minute = Math.floor(now.getTime() / 60000);
-      const next = JSON.stringify([model.feed?.generatedAt ?? null, model.profile?.id ?? null, model.kind ?? null, minute]);
+      const next = JSON.stringify([feed?.generatedAt ?? null, model.profile?.id ?? null, model.kind ?? null, minute, model.predictedResets !== false, feed?.codexReset?.at ?? null, feed?.claudeReset?.at ?? null]);
       if (next === signature) {
         // Same cards: repaint only if the pixel ratio or cell size changed (size: each canvas's ResizeObserver).
         for (const d of dithers) d.refresh();
@@ -524,30 +567,30 @@ export function createHomeView(doc, { variant = "home", openUsage = null } = {})
       for (const d of dithers) d.disconnect();
       dithers = [];
       if (variant === "pool" || variant === "limits") {
-        element.replaceChildren(poolCard(model.feed, model.kind === "codex" ? "codex" : "claude", now, variant === "limits"));
+        element.replaceChildren(poolCard(feed, model.kind === "codex" ? "codex" : "claude", now, variant === "limits"));
         return true;
       }
-      const page = model.feed?.source === "page";
-      if (page && !model.feed.readAt.codex && !model.feed.readAt.claude && !model.feed.spend.size) {
+      const page = feed?.source === "page";
+      if (page && !feed.readAt.codex && !feed.readAt.claude && !feed.spend.size) {
         element.replaceChildren(startCard());
         return true;
       }
-      const projects = model.feed ? profileProjectSet(model.feed, model.profile) : new Set();
+      const projects = feed ? profileProjectSet(feed, model.profile) : new Set();
       const tipTarget = (el, content) => {
         el.classList.add("t3plus-w-tip-target");
         cellTips.set(el, content);
       };
       const ui = { doc, h, card, empty, dither, plotHovers, tip: tipTarget };
-      const extras = model.feed
+      const extras = feed
         ? [
-            model.feed.weather ? weatherCard(ui, model.feed.weather, now) : null,
-            model.feed.status ? statusCard(ui, model.feed.status, now) : null,
+            feed.weather ? weatherCard(ui, feed.weather, now) : null,
+            feed.status ? statusCard(ui, feed.status, now) : null,
           ].filter(Boolean)
         : [];
       // A provider that T3's page does not list has no card to fill.
-      const pools = ["codex", "claude"].filter((kind) => !page || model.feed.readAt[kind]);
-      const days = page && !model.feed.spend.size ? [] : [activityCard(model.feed, projects, now), usageCard(model.feed, now)];
-      element.replaceChildren(...pools.map((kind) => poolCard(model.feed, kind, now)), ...days, ...extras);
+      const pools = ["codex", "claude"].filter((kind) => !page || feed.readAt[kind]);
+      const days = page && !feed.spend.size ? [] : [activityCard(feed, projects, now), usageCard(feed, now)];
+      element.replaceChildren(...pools.map((kind) => poolCard(feed, kind, now)), ...days, ...extras);
       return true;
     },
     /** Removes the tooltip from <body> (dither-code stopped). */

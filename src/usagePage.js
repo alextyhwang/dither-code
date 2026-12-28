@@ -75,7 +75,7 @@ export function createUsagePage(doc) {
   }
 
   return {
-    sync({ enabled, feed, graphs: wanted = true }) {
+    sync({ enabled, feed, graphs: wanted = true, predictedResets = true }) {
       withGraphs = wanted;
       const content = enabled ? contentOf(T3_SELECTORS.usageLimitsTab) : null;
       if (!content) {
@@ -111,7 +111,7 @@ export function createUsagePage(doc) {
           continue;
         }
         if (heading.nextElementSibling !== element) heading.after(element);
-        update({ feed, kind });
+        update({ feed, kind, predictedResets });
       }
     },
     /** A pool graph is on the page, so the home feed is needed. */

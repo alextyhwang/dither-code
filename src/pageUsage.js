@@ -1,6 +1,7 @@
 import { STORAGE_KEYS, T3_SELECTORS } from "./config.js";
 import { dayKey, parseHomeFeedText, poolModel } from "./homeData.js";
 import { parseAmount } from "./usageRanges.js";
+import { RESET_KINDS, expectedSignal, trackReset, weeklyEnds } from "./resetSignal.js";
 
 // The usage graphs without any setup. T3's Usage page shows every number they
 // need: each account's percent left and reset time on the Limits tab, and a
@@ -127,15 +128,16 @@ export function readDays(doc, now) {
   return null;
 }
 
-const emptyRecord = () => ({ version: 1, limits: {}, series: {}, days: {} });
+const emptyRecord = () => ({ version: 1, limits: {}, series: {}, days: {}, resets: {} });
 const isRecord = (value) => value?.version === 1 && value.limits && value.series && value.days;
 
 /** Adds what was read to the record. Days only grow: a computer that is offline today does not erase its past. */
-export function mergeReading(record, { limits = null, days = null, settled = true }, now) {
-  const next = { version: 1, limits: { ...record.limits }, series: { ...record.series }, days: { ...record.days } };
+export function mergeReading(record, { limits = null, days = null, settled = true, resets = null }, now) {
+  const next = { version: 1, limits: { ...record.limits }, series: { ...record.series }, days: { ...record.days }, resets: { ...(record.resets || {}) } };
   for (const [kind, accounts] of Object.entries(limits ?? {})) {
     if (!settled && accounts.length < (record.limits[kind]?.accounts.length ?? 0)) continue;
     next.limits[kind] = { at: now, accounts };
+    next.resets[kind] = trackReset(next.resets[kind], null, weeklyEnds(accounts), now);
     const pool = poolModel(feedOf({ ...emptyRecord(), limits: { [kind]: next.limits[kind] } }, now), kind, now);
     if (!pool) continue;
     const point = [Math.round(now / 1000), pool.left, pool.cap];
@@ -151,6 +153,8 @@ export function mergeReading(record, { limits = null, days = null, settled = tru
     for (const [provider, amount] of Object.entries(providers)) amounts[provider] = Math.max(amounts[provider] ?? 0, amount);
     next.days[day] = { ...kept, [days.metric]: amounts };
   }
+  // The trackers' answers (resetSignal.js). The limits kept from the last visit are the ones to compare with.
+  for (const kind of RESET_KINDS) if (resets?.[kind]) next.resets[kind] = trackReset(next.resets[kind], resets[kind], next.resets[kind]?.before ? null : weeklyEnds(next.limits[kind]?.accounts), now);
   const oldest = dayKey(new Date(now - DAYS_KEEP * DAY));
   for (const day of Object.keys(next.days)) if (day < oldest) delete next.days[day];
   return next;
@@ -183,6 +187,8 @@ export function feedOf(record, now) {
     limits: { claude: accounts("claude"), codex: at("codex") ? { checkedAt: new Date(at("codex")).toISOString(), accounts: accounts("codex") } : null },
     codexSeries: record.series.codex ?? [],
     claudeSeries: record.series.claude ?? [],
+    codexReset: expectedSignal(record.resets?.codex),
+    claudeReset: expectedSignal(record.resets?.claude),
   }));
   return feed && { ...feed, source: "page", readAt: { codex: at("codex"), claude: at("claude") } };
 }

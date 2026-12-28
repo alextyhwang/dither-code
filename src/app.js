@@ -634,7 +634,7 @@ export function createT3Plus(deps) {
     }
     if (p.height > 0) setHeroVar("--t3plus-home-max-height", `${Math.round(Math.max(160, p.top + p.height - s.top - s.height - 40))}px`, home.element);
     maybeRefreshHome();
-    home.update({ feed: state.homeFeed, profile: activeProfile() });
+    home.update({ feed: state.homeFeed, profile: activeProfile(), predictedResets: state.settings.usagePage.predictedResets });
   }
 
   // T3's Usage page (usagePage.js): the pool graphs inside the Limits tab's sections, and the dither theme.
@@ -646,7 +646,7 @@ export function createT3Plus(deps) {
     // leaving it so attributes and canvases are removed, then stay out of the
     // document-wide queries on ordinary thread and draft pages.
     if (!onUsagePage && !usagePageWasShown && !usagePage.showsPools()) return;
-    usagePage.sync({ enabled: onUsagePage && state.settings.usagePage.limits, feed: state.homeFeed, graphs: Boolean(deps.homeFeed) });
+    usagePage.sync({ enabled: onUsagePage && state.settings.usagePage.limits, feed: state.homeFeed, graphs: Boolean(deps.homeFeed), predictedResets: state.settings.usagePage.predictedResets });
     usagePageWasShown = onUsagePage;
     if (usagePage.showsPools()) maybeRefreshHome();
   }
@@ -704,7 +704,7 @@ export function createT3Plus(deps) {
     detailsPool.element.toggleAttribute("data-standalone", host !== section);
     if (section && section.getAttribute(T3PLUS.detailsPoolAttr) !== kind) section.setAttribute(T3PLUS.detailsPoolAttr, kind);
     maybeRefreshHome();
-    detailsPool.update({ feed: state.homeFeed, kind });
+    detailsPool.update({ feed: state.homeFeed, kind, predictedResets: state.settings.usagePage.predictedResets });
   }
 
   // The home feed is read only while its widgets are on screen (the new-thread
@@ -717,6 +717,14 @@ export function createT3Plus(deps) {
   function maybeRefreshHome() {
     if (!homeLoading && (!state.homeFeed || nowMs() - lastHomeFetch > HOME_FEED_POLL_MS) && homeFeedWanted()) refreshHomeFeed();
   }
+  /** Announced resets for the pools on screen (resetSignal.js). A server's feed brings its own. */
+  async function askResets() {
+    if (!deps.resetSignal || !deps.homeFeed.record || !state.settings.usagePage.predictedResets) return;
+    const answers = await deps.resetSignal.ask(["codex", "claude"].filter((kind) => state.homeFeed?.readAt?.[kind]));
+    if (!answers) return;
+    state.homeFeed = (await deps.homeFeed.record([{ resets: answers }])) ?? state.homeFeed;
+    watcher.schedule();
+  }
   /** Callers check homeFeedWanted() first. */
   async function refreshHomeFeed() {
     homeLoading = true;
@@ -728,6 +736,7 @@ export function createT3Plus(deps) {
       homeLoading = false;
     }
     watcher.schedule();
+    askResets().catch(warnStorage);
   }
 
   // Compact sidebar header: dither-code marks T3's logo row (the "T3 Code home" link's

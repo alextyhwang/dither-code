@@ -12,6 +12,10 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
   new-thread page once. dither-code reads the numbers from T3's own Usage page while it is open and
   keeps them in your browser. It works in the desktop app too. A usage feed still works and is only
   needed for history while T3 is closed.
+- **Announced resets are on the graphs, before they happen.** When OpenAI or Anthropic says it will
+  reset everyone's limits, the Codex or Claude pool shows it in purple as predicted, with a link to the
+  post. dither-code asks three public trackers for this while a graph is on screen, at most every 15
+  minutes; README, Privacy says what they see, and Settings has a switch.
 - The graphs under the composer no longer show a scroll bar.
 - **A much shorter settings page.** The look and five switches come first; everything else is folded
   away below. Every setting you had is still there. A new install no longer shows a lone All tab with

@@ -307,6 +307,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const moreHomeToggle = switchButton("Usage widgets", (on) => actions.setHomeWidgets(on));
   const usageLimitsToggle = switchButton("Usage page limits", (on) => actions.setUsagePage("limits", on));
   const usageChartsToggle = switchButton("Usage page charts", (on) => actions.setUsagePage("charts", on));
+  const predictedResetsToggle = switchButton("Predicted resets", (on) => actions.setUsagePage("predictedResets", on));
   const compactToggle = switchButton("Compact sidebar header", (on) => actions.setSidebarFeature("compactHeader", on));
   const titleFirstToggle = switchButton("Title first", (on) => actions.setSidebarFeature("titleFirst", on));
   const demoToggle = switchButton("Screenshot mode", (on) => actions.setDemo(on));
@@ -367,6 +368,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
       row({ title: "Usage widgets", description: "Show graphs under the new-thread composer.", control: moreHomeToggle }),
       row({ title: "Usage page limits", description: "Show provider limits on the Usage page.", control: usageLimitsToggle }),
       row({ title: "Usage page charts", description: "Show pixel charts on the Usage page.", control: usageChartsToggle }),
+      row({ title: "Predicted resets", description: "Mark announced Codex and Claude resets on the graphs. Asks public reset trackers.", control: predictedResetsToggle }),
       row({ title: "Backup", description: desktop
         ? "Settings stay in this app. To bring them over from the browser extension, export a file there and import it here."
         : "Settings already carry over between versions (fixed extension ID, Chrome Sync). Export a file to also keep an uploaded image.", control: [exportButton, importButton, importFile] }),
@@ -694,6 +696,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     moreHomeToggle.setAttribute("aria-checked", String(settings.home.widgets));
     usageLimitsToggle.setAttribute("aria-checked", String(settings.usagePage.limits));
     usageChartsToggle.setAttribute("aria-checked", String(settings.usagePage.charts));
+    predictedResetsToggle.setAttribute("aria-checked", String(settings.usagePage.predictedResets));
     compactToggle.setAttribute("aria-checked", String(settings.sidebar.compactHeader));
     titleFirstToggle.setAttribute("aria-checked", String(settings.sidebar.titleFirst));
     demoToggle.setAttribute("aria-checked", String(settings.demo.enabled));

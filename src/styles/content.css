@@ -2587,6 +2587,38 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   opacity: 0.6;
 }
 
+.t3plus-w-line-guess {
+  stroke: #c084fc;
+}
+.t3plus-w-area-guess {
+  fill: #c084fc;
+}
+
+/* A predicted reset, and the graph after it (the color is homeWidgets.js GUESS_COLOR):
+   its own color and dashed outlines, so it never reads as a real reset. */
+.t3plus-w-guess-line {
+  stroke: #c084fc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.t3plus-w-guess {
+  padding: 0.125rem 0.3125rem;
+  border: 1px dashed #c084fc;
+  border-radius: 0.25rem;
+  color: #c084fc;
+}
+.t3plus-w-refill.t3plus-w-guess {
+  background: color-mix(in srgb, #c084fc 14%, var(--card, #111));
+  color: #c084fc;
+}
+.t3plus-w-next-guess {
+  color: #c084fc;
+}
+.t3plus-w-next-guess .t3plus-w-guess {
+  margin-right: 0.375rem;
+  font-size: 0.6875rem;
+}
+
 .t3plus-w-now-label,
 .t3plus-w-refill,
 .t3plus-w-session-label {
