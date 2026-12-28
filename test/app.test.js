@@ -19,7 +19,7 @@ function click(dom, el) {
 }
 
 function chooseMode(dom, panel, value) {
-  const input = panel.querySelector(`input[type="radio"][value="${value}"]`);
+  const input = panel.querySelector(`input[type="radio"][value="${value === "half-circle" ? "bayer" : value}"]`);
   input.checked = true;
   input.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
 }

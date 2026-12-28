@@ -6,7 +6,6 @@ import {
   BOT_SHAPES,
   DITHER_SIZE_OPTIONS,
   DITHER_STYLE_OPTIONS,
-  GRADIENT_MODE_OPTIONS,
   IMAGE_LIMITS,
   T3_SELECTORS,
   T3PLUS,
@@ -101,17 +100,6 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
 
   const backgroundToggle = switchButton("Background", (on) => actions.setEnabled(on));
 
-  const modeName = id("mode");
-  const modeInputs = {};
-  const modeGroup = h("div", { class: "t3plus-segmented", role: "radiogroup", "aria-label": "Background style" },
-    GRADIENT_MODE_OPTIONS.map(({ value, label }) => {
-      const input = h("input", { type: "radio", name: modeName, value, class: "t3plus-sr-only" });
-      input.addEventListener("change", () => input.checked && actions.setMode(value));
-      modeInputs[value] = input;
-      return h("label", { class: "t3plus-segment" }, [input, h("span", { text: label })]);
-    }),
-  );
-
   const fileInput = h("input", { type: "file", accept: IMAGE_LIMITS.acceptedTypes.join(","), class: "t3plus-sr-only", tabindex: "-1", "aria-hidden": "true" });
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
@@ -166,16 +154,24 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
   const lookName = id("look");
   const lookInputs = {};
   const lookGroup = h("div", { class: "t3plus-segmented", role: "radiogroup", "aria-label": "Look" },
-    [...DITHER_STYLE_OPTIONS, { value: "smooth", label: "Smooth" }].map(({ value, label }) => {
+    [...DITHER_STYLE_OPTIONS, { value: "smooth", label: "Smooth" }, { value: "image", label: "Image" }].map(({ value, label }) => {
       const input = h("input", { type: "radio", name: lookName, value, class: "t3plus-sr-only" });
-      input.addEventListener("change", () => input.checked && actions.setLook(value));
+      input.addEventListener("change", () => {
+        if (!input.checked) return;
+        if (value === "image") actions.setMode("image");
+        else {
+          // Keep the selected wallpaper when returning from Image.
+          actions.setMode("half-circle");
+          actions.setLook(value);
+        }
+      });
       lookInputs[value] = input;
       return h("label", { class: "t3plus-segment" }, [input, h("span", { text: label })]);
     }),
   );
   const lookRow = row({
     title: "Look",
-    description: "Pixel art like the bot avatars: Bayer crosshatch, scattered Grain, or hue-drifting Spectrum. Smooth keeps the original glow or image.",
+    description: "Choose the background look.",
     control: lookGroup,
   });
   const ditherSizeRow = row({ title: "Pixel size", description: "Size of each dither dot, the same on every screen.", control: ditherSizeGroup });
@@ -278,17 +274,21 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
       control: backgroundToggle,
       extra: preview,
     }),
-    row({ title: "Style", description: "A glow rising behind the composer, or an image.", control: modeGroup }),
-    imageRow,
     lookRow,
     row({ title: "Intensity", description: "How strongly the background shows.", control: [intensity.output, intensity.input] }),
-    glassStrengthRow,
+    imageRow,
     status,
   ]);
 
   const profilesToggle = switchButton("Sidebar profile tabs", (on) => actions.setSidebarFeature("profiles", on));
-  const botsToggle = switchButton("Bot rows", (on) => actions.setSidebarFeature("bots", on));
-  const homeToggle = switchButton("Usage widgets", (on) => actions.setHomeWidgets(on));
+  const botsToggle = switchButton("Bot faces", (on) => actions.setSidebarFeature("bots", on));
+  const setUsageGraphs = (on) => {
+    actions.setHomeWidgets(on);
+    actions.setUsagePage("limits", on);
+    actions.setUsagePage("charts", on);
+  };
+  const homeToggle = switchButton("Usage graphs", setUsageGraphs);
+  const moreHomeToggle = switchButton("Usage widgets", setUsageGraphs);
   const usageLimitsToggle = switchButton("Usage page limits", (on) => actions.setUsagePage("limits", on));
   const usageChartsToggle = switchButton("Usage page charts", (on) => actions.setUsagePage("charts", on));
   const compactToggle = switchButton("Compact sidebar header", (on) => actions.setSidebarFeature("compactHeader", on));
@@ -324,30 +324,33 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("div", { class: "t3plus-row-control t3plus-row-control-start" }, [saveLocalButton]),
   ]);
   const configStatus = h("p", { class: "t3plus-status", role: "status", "aria-live": "polite" });
-  const featuresCard = h("div", { class: "t3plus-card" }, [
-    row({ title: "Profile tabs", description: "All plus your profiles above the thread list.", control: profilesToggle }),
-    row({ title: "Bot rows", description: "Threads marked as bots show a face, their workload and next scheduled update.", control: botsToggle }),
-    row({ title: "Screenshot mode", description: "Swap thread titles, projects, branches, profiles and message text for believable stand-ins, to share the UI without personal details. Widgets stay real. Nothing in T3 changes. Shortcut: Alt+Shift+D.", control: demoToggle }),
-    row({ title: "Title first", description: "Thread rows show the title on top, then project and branch on one line.", control: titleFirstToggle }),
-    // The desktop app always keeps the logo row (app.js syncCompactHeader).
-    desktop ? null : row({ title: "Compact sidebar header", description: "Hide the T3 Code logo row and put the sidebar button before the breadcrumbs.", control: compactToggle }),
-    row({ title: "Usage widgets", description: "Pools, activity and usage under the new-thread composer, and the current provider's pool in thread details (Usage limits).", control: homeToggle }),
-    row({ title: "Usage page limits", description: "On T3's Usage page, Limits: one panel per provider, with its pool graph and compact dithered bars. Off shows T3's own.", control: usageLimitsToggle }),
-    row({ title: "Usage page charts", description: "On T3's Usage page, Cost and Tokens: the chart in dither pixels, zooming between time ranges. Off shows T3's own.", control: usageChartsToggle }),
+  const showCard = h("div", { class: "t3plus-card" }, [
+    row({ title: "Usage graphs", description: "Show usage graphs on Home and the Usage page.", control: homeToggle }),
+    row({ title: "Bot faces", description: "Show faces on threads marked as bots.", control: botsToggle }),
+    row({ title: "Profile tabs", description: "Show profile tabs above the thread list.", control: profilesToggle }),
+    row({ title: "Title first", description: "Put thread titles above project and branch.", control: titleFirstToggle }),
+    row({ title: "Screenshot mode", description: "Use safe stand-ins. Shortcut Alt+Shift+D.", control: demoToggle }),
   ]);
 
-  const advanced = h("details", { class: "t3plus-advanced" }, [
-    h("summary", { class: "t3plus-advanced-summary", text: "Advanced" }),
+  const profileSourceRow = row({
+    title: "Profile source",
+    description: "Choose where project profiles are read from.",
+    control: [sourceGroup, refreshButton],
+    extra: h("div", {}, [sourceSummary, sourceDiagnostic, sourceErrors, localBlock, configStatus]),
+  });
+
+  const moreOptions = h("details", { class: "t3plus-settings-group" }, [
+    h("summary", { class: "t3plus-settings-summary", text: "More options" }),
     h("div", { class: "t3plus-card" }, [
       accentRow,
       ditherSizeRow,
-      row({ title: "Glass", description: "Turn the translucent composer card off. Falls back to a solid card when the browser cannot blur.", control: glassToggle }),
-      row({
-        title: "Profile source",
-        description: "Profiles come from a read-only t3plus.json on your server.",
-        control: [sourceGroup, refreshButton],
-        extra: h("div", {}, [sourceSummary, sourceDiagnostic, sourceErrors, localBlock, configStatus]),
-      }),
+      row({ title: "Glass", description: "Turn the translucent composer card off.", control: glassToggle }),
+      glassStrengthRow,
+      // The desktop app always keeps the logo row (app.js syncCompactHeader).
+      desktop ? null : row({ title: "Compact sidebar header", description: "Hide the logo row and move the sidebar button up.", control: compactToggle }),
+      row({ title: "Usage widgets", description: "Show graphs under the new-thread composer.", control: moreHomeToggle }),
+      row({ title: "Usage page limits", description: "Show provider limits on the Usage page.", control: usageLimitsToggle }),
+      row({ title: "Usage page charts", description: "Show pixel charts on the Usage page.", control: usageChartsToggle }),
       row({ title: "Backup", description: desktop
         ? "Settings stay in this app. To bring them over from the browser extension, export a file there and import it here."
         : "Settings already carry over between versions (fixed extension ID, Chrome Sync). Export a file to also keep an uploaded image.", control: [exportButton, importButton, importFile] }),
@@ -565,6 +568,22 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     projectsList.hidden = profileCount === 0;
   }
 
+  const profilesHint = h("p", { class: "t3plus-row-desc t3plus-profiles-hint", text: "Profiles appear here after you choose a source or publish a profile file." });
+  const profilesGroup = h("details", { class: "t3plus-settings-group" }, [
+    h("summary", { class: "t3plus-settings-summary", text: "Profiles" }),
+    profilesHint,
+    profileSourceRow,
+    projectsCard,
+  ]);
+  const routineGroup = h("details", { class: "t3plus-settings-group" }, [
+    h("summary", { class: "t3plus-settings-summary", text: "Routine groups" }),
+    routineGroupsCard,
+  ]);
+  const botsGroup = h("details", { class: "t3plus-settings-group" }, [
+    h("summary", { class: "t3plus-settings-summary", text: "Bots" }),
+    botsCard,
+  ]);
+
   // Desktop only: T3 Code was updated after this copy was made (src/desktop/staleNotice.js).
   const staleText = h("p", { class: "t3plus-row-desc" });
   const staleDismiss = h("button", { type: "button", class: "t3plus-button", text: "Dismiss" });
@@ -578,13 +597,14 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     h("div", { class: "t3plus-section-header" }, [
       h("h2", { class: "t3plus-section-title", id: titleId }, ["dither-code", h("span", { class: "t3plus-badge", text: desktop ? "Desktop" : "Extension" })]),
     ]),
+    h("h3", { class: "t3plus-subsection-title", text: "LOOK" }),
     lookCard,
-    h("h3", { class: "t3plus-subsection-title", text: "Features" }),
-    featuresCard,
-    projectsCard,
-    routineGroupsCard,
-    botsCard,
-    advanced,
+    h("h3", { class: "t3plus-subsection-title", text: "SHOW" }),
+    showCard,
+    profilesGroup,
+    routineGroup,
+    botsGroup,
+    moreOptions,
   ]);
 
   // Segments and wallpapers show their checked and keyboard-focused state
@@ -608,7 +628,6 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     if (state.staleCopy) setText(staleText, `T3 Code is now ${state.staleCopy.running}, but this copy was made from ${state.staleCopy.made}. To refresh it, run this in a terminal:`);
     const g = settings.composerGradient;
     backgroundToggle.setAttribute("aria-checked", String(g.enabled));
-    for (const [value, input] of Object.entries(modeInputs)) input.checked = g.mode === value;
     imageRow.hidden = g.mode !== "image";
     accentRow.hidden = g.mode === "image";
 
@@ -633,7 +652,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     // A color input cannot show "theme"; seed it with a neutral blue to pick from.
     if (doc.activeElement !== colorInput) colorInput.value = g.accent === "theme" ? "#6d7cff" : g.accent;
     intensity.set(g.intensity);
-    const look = g.dither ? g.ditherStyle : "smooth";
+    const look = g.mode === "image" ? "image" : g.dither ? g.ditherStyle : "smooth";
     for (const [value, input] of Object.entries(lookInputs)) input.checked = look === value;
     for (const [value, input] of Object.entries(ditherSizeInputs)) input.checked = g.ditherSize === value;
     ditherSizeRow.hidden = !g.dither;
@@ -649,7 +668,12 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
 
     profilesToggle.setAttribute("aria-checked", String(settings.sidebar.profiles));
     botsToggle.setAttribute("aria-checked", String(settings.sidebar.bots));
-    homeToggle.setAttribute("aria-checked", String(settings.home.widgets));
+    const usageValues = [settings.home.widgets, settings.usagePage.limits, settings.usagePage.charts];
+    const usageAll = usageValues.every(Boolean);
+    const usageNone = usageValues.every((value) => !value);
+    const usageState = usageAll ? "true" : usageNone ? "false" : "mixed";
+    homeToggle.setAttribute("aria-checked", usageState);
+    moreHomeToggle.setAttribute("aria-checked", usageState);
     usageLimitsToggle.setAttribute("aria-checked", String(settings.usagePage.limits));
     usageChartsToggle.setAttribute("aria-checked", String(settings.usagePage.charts));
     compactToggle.setAttribute("aria-checked", String(settings.sidebar.compactHeader));
@@ -681,6 +705,12 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     updateRoutineGroups(settings.routines.groupRules, state.routineGroups ?? []);
     setText(projectStatus, state.projectMessage ?? "");
 
+    const profileCount = config?.profiles.length ?? 0;
+    const profileSourceConfigured = Boolean(config && (config.source !== "none" || config.local.use === "local" || config.local.text));
+    profilesGroup.hidden = false;
+    profilesHint.hidden = profileCount > 0 || profileSourceConfigured;
+    routineGroup.hidden = !(settings.routines.groupRules.length || (state.routineGroups ?? []).length);
+
     const bots = state.bots ?? [];
     const marker = state.botMarker;
     setText(botsEmpty, bots.length
@@ -689,6 +719,7 @@ export function createAppearancePanel(doc, actions, { assetUrl = (path) => path 
     botsEmpty.hidden = bots.length > 0;
     updateBots(bots);
     setText(botStatus, state.botMessage);
+    botsGroup.hidden = bots.length === 0;
     syncChoices();
   }
 

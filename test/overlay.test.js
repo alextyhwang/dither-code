@@ -284,3 +284,10 @@ test("compact sidebar header follows T3's sidebar state and the setting", async 
     app.stop();
   }
 });
+
+test("settings groups use native details and mixed switches have a visible state", () => {
+  assert.match(css, /\.t3plus-settings-group\s*\{[\s\S]*?margin-top:/);
+  assert.match(css, /\.t3plus-settings-group\[open\]\s*>\s*\.t3plus-settings-summary::before/);
+  assert.match(css, /\.t3plus-switch\[aria-checked="mixed"\]\s*\{[\s\S]*?background:/);
+  assert.match(css, /\.t3plus-switch\[aria-checked="mixed"\] \.t3plus-switch-thumb\s*\{[\s\S]*?transform:/);
+});

@@ -84,7 +84,7 @@ test("settings saved by v0.14 load unchanged, and Title first is turned on once 
   const switchFor = (label) => panel.querySelector(`[role="switch"][aria-label="${label}"]`);
   assert.equal(switchFor("Sidebar profile tabs").getAttribute("aria-checked"), "false");
   assert.equal(switchFor("Compact sidebar header").getAttribute("aria-checked"), "false");
-  assert.equal(switchFor("Usage widgets").getAttribute("aria-checked"), "false");
+  assert.equal(switchFor("Usage graphs").getAttribute("aria-checked"), "mixed");
   assert.equal(switchFor("Title first").getAttribute("aria-checked"), "true", "v2 settings: Title first is turned on");
   assert.ok(doc.documentElement.hasAttribute(T3PLUS.titleFirstAttr));
 
@@ -118,5 +118,60 @@ test("the toolbar icon's #t3plus link opens the dither-code section once", async
   click(dom, doc.querySelector('[data-settings-section="/settings/appearance"]'));
   app.watcher.flush();
   assert.equal(doc.getElementById(T3PLUS.panelId), null, "a T3 link still closes it");
+  app.stop();
+});
+
+test("the merged Look keeps images, and Usage graphs reports mixed state", async () => {
+  const storage = createFakeChromeStorage();
+  await storage.area.set({
+    [STORAGE_KEYS.settings]: {
+      composerGradient: { mode: "image", dither: true, ditherStyle: "grain", imageSource: "aurora" },
+      home: { widgets: true },
+      usagePage: { limits: false, charts: true },
+      routines: { groupRules: [] },
+    },
+  });
+  const dom = createDom("/settings/appearance", SETTINGS_HTML);
+  const { app } = createApp(dom, storage);
+  await app.start();
+  click(dom, navButton(dom.window.document));
+  const panel = dom.window.document.getElementById(T3PLUS.panelId);
+  const look = (value) => panel.querySelector(`input[type="radio"][value="${value}"]`);
+  assert.equal(look("image").checked, true);
+  assert.equal(look("grain").checked, false);
+  assert.equal(look("image").closest(".t3plus-row")?.hidden ?? false, false);
+  const graphs = panel.querySelector('[role="switch"][aria-label="Usage graphs"]');
+  assert.equal(graphs.getAttribute("aria-checked"), "mixed");
+
+  look("bayer").checked = true;
+  look("bayer").dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+  await settle();
+  const saved = storage.area.data.get(STORAGE_KEYS.settings);
+  assert.equal(saved.composerGradient.mode, "half-circle");
+  assert.equal(saved.composerGradient.ditherStyle, "bayer");
+  assert.equal(saved.composerGradient.imageSource, "aurora");
+  assert.equal(panel.querySelector('input[value="image"]').checked, false);
+
+  graphs.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  await settle();
+  const allOn = storage.area.data.get(STORAGE_KEYS.settings);
+  assert.equal(allOn.home.widgets, true);
+  assert.equal(allOn.usagePage.limits, true);
+  assert.equal(allOn.usagePage.charts, true);
+  app.stop();
+});
+
+test("empty optional settings groups stay hidden", async () => {
+  const storage = createFakeChromeStorage();
+  await storage.area.set({ [STORAGE_KEYS.settings]: { routines: { groupRules: [] } } });
+  const dom = createDom("/settings/appearance", SETTINGS_HTML);
+  const { app } = createApp(dom, storage);
+  await app.start();
+  click(dom, navButton(dom.window.document));
+  const panel = dom.window.document.getElementById(T3PLUS.panelId);
+  const groups = [...panel.querySelectorAll(".t3plus-settings-group")];
+  assert.equal(groups.find((group) => group.querySelector("summary")?.textContent === "Bots").hidden, true);
+  assert.equal(groups.find((group) => group.querySelector("summary")?.textContent === "Routine groups").hidden, true);
+  assert.match(panel.textContent, /Profiles appear here after you choose a source/);
   app.stop();
 });
