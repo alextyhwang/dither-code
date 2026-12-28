@@ -1,6 +1,7 @@
 import { STORAGE_KEYS, T3_SELECTORS } from "./config.js";
 import { dayKey, parseHomeFeedText, poolModel } from "./homeData.js";
 import { parseAmount } from "./usageRanges.js";
+import { landedReset, weeklyEnds } from "./resetSignal.js";
 
 // The usage graphs without any setup. T3's Usage page shows every number they
 // need: each account's percent left and reset time on the Limits tab, and a
@@ -127,15 +128,21 @@ export function readDays(doc, now) {
   return null;
 }
 
-const emptyRecord = () => ({ version: 1, limits: {}, series: {}, days: {} });
+const emptyRecord = () => ({ version: 1, limits: {}, series: {}, days: {}, resets: {} });
 const isRecord = (value) => value?.version === 1 && value.limits && value.series && value.days;
 
 /** Adds what was read to the record. Days only grow: a computer that is offline today does not erase its past. */
-export function mergeReading(record, { limits = null, days = null, settled = true }, now) {
-  const next = { version: 1, limits: { ...record.limits }, series: { ...record.series }, days: { ...record.days } };
+export function mergeReading(record, { limits = null, days = null, settled = true, resets = {} }, now) {
+  const next = { version: 1, limits: { ...record.limits }, series: { ...record.series }, days: { ...record.days }, resets: { ...(record.resets || {}) } };
   for (const [kind, accounts] of Object.entries(limits ?? {})) {
     if (!settled && accounts.length < (record.limits[kind]?.accounts.length ?? 0)) continue;
     next.limits[kind] = { at: now, accounts };
+    const signal = next.resets[kind];
+    if (signal) {
+      const ends = weeklyEnds(accounts);
+      if (signal.before && landedReset(signal.before, ends)) delete next.resets[kind];
+      else if (!signal.before && Object.keys(ends).length) next.resets[kind] = { ...signal, before: ends };
+    }
     const pool = poolModel(feedOf({ ...emptyRecord(), limits: { [kind]: next.limits[kind] } }, now), kind, now);
     if (!pool) continue;
     const point = [Math.round(now / 1000), pool.left, pool.cap];
@@ -150,6 +157,10 @@ export function mergeReading(record, { limits = null, days = null, settled = tru
     const amounts = { ...kept[days.metric] };
     for (const [provider, amount] of Object.entries(providers)) amounts[provider] = Math.max(amounts[provider] ?? 0, amount);
     next.days[day] = { ...kept, [days.metric]: amounts };
+  }
+  for (const [kind, value] of Object.entries(resets)) if (["codex", "claude"].includes(kind) && value && typeof value === "object") {
+    const ends = weeklyEnds(next.limits[kind]?.accounts);
+    next.resets[kind] = Object.keys(ends).length ? { ...value, before: ends } : value;
   }
   const oldest = dayKey(new Date(now - DAYS_KEEP * DAY));
   for (const day of Object.keys(next.days)) if (day < oldest) delete next.days[day];
@@ -183,6 +194,8 @@ export function feedOf(record, now) {
     limits: { claude: accounts("claude"), codex: at("codex") ? { checkedAt: new Date(at("codex")).toISOString(), accounts: accounts("codex") } : null },
     codexSeries: record.series.codex ?? [],
     claudeSeries: record.series.claude ?? [],
+    codexReset: record.resets?.codex ?? null,
+    claudeReset: record.resets?.claude ?? null,
   }));
   return feed && { ...feed, source: "page", readAt: { codex: at("codex"), claude: at("claude") } };
 }
@@ -265,7 +278,7 @@ export async function readWholePage(doc, now, settled = true) {
  * @param {{ win, doc, store: ReturnType<typeof createPageUsage>, onFeed: (feed) => void,
  *   hold: (work: () => Promise<any>) => Promise<any> }} deps  hold: keeps the dither chart from following the tabs
  */
-export function createUsageReader({ win, doc, store, onFeed, hold = (work) => work(), now = () => Date.now() }) {
+export function createUsageReader({ win, doc, store, onFeed, hold = (work) => work(), now = () => Date.now(), requestReset = null, predictedResets = () => true }) {
   let visit = null;
   let lastFull = -Infinity;
   let lastSeen = "";
@@ -273,6 +286,12 @@ export function createUsageReader({ win, doc, store, onFeed, hold = (work) => wo
   let reading = false;
 
   const save = (readings) => store.record(readings).then(onFeed, (error) => win.console?.warn?.("dither-code: could not save the usage it read", error));
+  const askResets = async (readings) => {
+    if (!predictedResets() || !requestReset || !readings.some((r) => r.limits)) return;
+    for (const kind of ["codex", "claude"]) {
+      try { const value = await requestReset(kind); if (value) await save({ resets: { [kind]: value } }); } catch { /* public trackers are optional */ }
+    }
+  };
 
   const isSettled = () => now() - visit.startedAt >= SETTLED_MS;
 
@@ -292,7 +311,7 @@ export function createUsageReader({ win, doc, store, onFeed, hold = (work) => wo
       }
       reading = true;
       const result = await hold(() => readWholePage(doc, now(), isSettled())).catch(() => ({ readings: [], complete: false })).finally(() => { reading = false; });
-      if (result.readings.length) save(result.readings);
+      if (result.readings.length) { save(result.readings); askResets(result.readings); }
       if (result.complete) lastFull = now();
       // Once more even when complete: at first T3 may not know yet which computers to ask.
       if (visit === mine && (!result.complete || attempt === 0)) schedule(attempt + 1);
@@ -335,7 +354,9 @@ export function createUsageReader({ win, doc, store, onFeed, hold = (work) => wo
       const seen = `${Math.floor(t / SERIES_STEP)}${isSettled()}${JSON.stringify(limits ?? days, (name, value) => (name === "resetsAt" ? undefined : value))}`;
       if (seen === lastSeen) return;
       lastSeen = seen;
-      save([limits ? { limits, settled: isSettled() } : { days }]);
+      const sample = limits ? { limits, settled: isSettled() } : { days };
+      save([sample]);
+      if (limits) askResets([sample]);
     },
     /** The next time the page shows, open its Limits tab. */
     wantLimits() { openLimits = true; },

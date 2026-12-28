@@ -123,12 +123,18 @@ for the feed layout, privacy boundaries and release setup.
 
 ## Privacy
 
-The browser content script runs only on `https://app.t3.codes/*`. Its permissions are `storage`,
-`alarms` and the exact feed origins you add. It does not call T3's API, read cookies or send your
-T3 data anywhere. For the usage graphs it reads the numbers on T3's Usage page while you have that page
-open, and keeps them in the extension's storage: percentages, reset times, account labels as T3 shows
-them (never an email address) and daily totals. The background worker fetches feed files at exact URLs without cookies or
-redirects.
+The browser content script runs only on `https://app.t3.codes/*`. Its permissions are `storage` and
+`alarms`, with no host permissions. It does not call T3's API, read cookies or send your T3 data anywhere.
+For the usage graphs it reads the numbers on T3's Usage page while you have that page open, and keeps
+them in the extension's storage. While a pool graph is on screen, the browser asks
+[codex-resets.com](https://codex-resets.com), [gpt-resets.com](https://gpt-resets.com) and
+[claude-reset.com](https://claude-reset.com) for announced resets at most every 15 minutes. The request
+says nothing about you beyond what any web request shows, including your IP address. Turn this off in
+Settings > dither-code > More options > Predicted resets. Feed files, when configured, are fetched at
+exact URLs without cookies or redirects, and their reset value wins over tracker requests.
+
+The reset data is from [Claude Code Resets](https://claude-reset.com) and [GPT Resets](https://gpt-resets.com),
+both CC BY 4.0. [Codex Resets](https://codex-resets.com) asks for a link back.
 
 The desktop build is different. A custom frontend has the access T3 gives its own interface,
 including conversations, connected computers and commands. Read [docs/desktop.md](docs/desktop.md)

@@ -58,6 +58,7 @@ export function normalizeSettings(raw) {
     usagePage: {
       limits: bool(usagePage.limits, d.usagePage.limits),
       charts: bool(usagePage.charts, d.usagePage.charts),
+      predictedResets: bool(usagePage.predictedResets, d.usagePage.predictedResets),
     },
     demo: {
       enabled: bool(demo.enabled, d.demo.enabled),

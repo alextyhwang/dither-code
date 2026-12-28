@@ -4,6 +4,8 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
 
 ## 0.32.0 (2026-12-28)
 
+- Predicted Codex and Claude resets can be marked on the pool graphs. Public reset trackers are asked only while a graph is visible, at most every 15 minutes.
+
 - **t3+ is now called dither-code.** The name, the icon, the Settings entry and the terminal
   logo are new, and the repository is `alextyhwang/dither-code`. Your settings stay.
 - The command is now `npx dither-code`. Run it once and it updates the copy you have, in the

@@ -23,6 +23,14 @@ function cleanWindow(w) {
   };
 }
 
+/** An announced provider reset from the private feed or public tracker. */
+export function cleanReset(r) {
+  const at = Date.parse(iso(r?.at) ?? "");
+  const predictedAt = Date.parse(iso(r?.predictedAt) ?? "");
+  if (!(predictedAt >= at)) return null;
+  return { at, predictedAt, url: /^https:\/\/x\.com\/\w{1,15}\/status\/\d{5,25}$/.test(r.url) ? r.url : null, source: text(r.source, 40) };
+}
+
 /** Validates the feed. Never throws; returns null for anything unusable. */
 export function parseHomeFeedText(raw) {
   if (typeof raw !== "string" || raw.length > CONFIG_LIMITS.maxChars) return null;
@@ -80,6 +88,8 @@ export function parseHomeFeedText(raw) {
     claude,
     codex,
     codexSeries: series(d.codexSeries),
+    codexReset: cleanReset(d.codexReset),
+    claudeReset: cleanReset(d.claudeReset),
     // The optional activity source: AI tokens per day, all providers.
     // {day: [total, {provider: tokens}]}.
     aiActivity: new Map(
@@ -180,6 +190,7 @@ const isMonthly = (w) => (w.durationMins ?? 0) > 14 * 1440 || w.kind === "monthl
 const isWeekly = (w) => !isMonthly(w) && ((w.durationMins ?? 0) >= 1440 || w.kind === "weekly");
 
 const HOUR = 3600000;
+const WEEK = 7 * 24 * HOUR;
 
 /**
  * Projects a pool forward "as usual": the recorded burn rate of the last day
@@ -226,7 +237,11 @@ export function projectPool({ recorded, left, cap, refills, now, until, accountS
     }
     while (queue.length && queue[0].at <= t) {
       const refill = queue.shift();
-      if (!resetAccount(refill)) value = Math.min(cap, value + refill.amount);
+      if (refill.all) {
+        refill.gain = cap - value;
+        value = cap;
+        for (const a of balances ?? []) a.remaining = a.weight;
+      } else if (!resetAccount(refill)) value = Math.min(cap, value + refill.amount);
       if (balances) value = total();
     }
     if (value <= 0 && runsOutAt === null) runsOutAt = t;
@@ -254,6 +269,13 @@ const weeklyRefills = (states) =>
     if (!a.resetAt || a.remaining >= a.weight) return [];
     return [{ id: a.id, label: a.label, at: a.resetAt, amount: Math.round(a.weight) }];
   });
+
+/** How long after an announced reset it remains expected. */
+const RESET_GIVE_UP_MS = 8 * HOUR;
+export function expectedReset(reset, now, kind = "Codex") {
+  if (!reset || now >= reset.at + RESET_GIVE_UP_MS) return null;
+  return { ...reset, kind, announcedAt: reset.at, at: Math.max(reset.predictedAt, now + HOUR / 2), late: now > reset.predictedAt };
+}
 
 /** Percent per hour each account has used since its week began, added up: a pace before any history. */
 const weekPace = (states, now) => states.reduce((sum, a) => {
@@ -381,11 +403,17 @@ export function poolModel(feed, kind, now = Date.now(), { back = 3, ahead = 3 } 
   const left = states.reduce((sum, a) => sum + a.remaining, 0);
   const from = now - back * 24 * HOUR;
   const until = now + ahead * 24 * HOUR;
-  const refills = weeklyRefills(states).filter((r) => r.at > now);
+  const reset = expectedReset(feed[`${kind}Reset`], now, kind === "codex" ? "Codex" : "Claude");
+  const scheduled = weeklyRefills(states).filter((r) => r.at > now);
+  const refills = reset ? scheduled.filter((r) => r.at < reset.at) : scheduled;
+  const moved = reset ? states.map((a) => ({ id: a.id, label: a.label, at: reset.at + WEEK, amount: Math.round(a.weight) })) : [];
+  const everyone = reset ? [{ at: reset.at, all: true, gain: cap - left }] : [];
   const shown = recorded.filter((p) => p.t >= from && p.t <= now);
-  const projection = projectPool({ recorded, left, cap, refills, now, until, accountStates: states, usualBurn: feed.source === "page" ? weekPace(states, now) : 0 });
+  const project = (list) => projectPool({ recorded, left, cap, refills: list, now, until, accountStates: states, usualBurn: feed.source === "page" ? weekPace(states, now) : 0 });
+  const projection = project([...refills, ...everyone, ...moved]);
   refills.sort((a, b) => a.at - b.at);
   const resets = groupResets(refills);
+  if (reset) resets.push({ at: reset.at, until: reset.at, amount: Math.round(everyone[0].gain), parts: [], predicted: true, announced: { ...reset, nextAt: reset.at + WEEK } }, ...groupResets(moved).map((g) => ({ ...g, predicted: true })));
   return {
     kind,
     cap: Math.round(cap),
@@ -396,6 +424,7 @@ export function poolModel(feed, kind, now = Date.now(), { back = 3, ahead = 3 } 
     recorded: [...shown, { t: now, left }],
     projected: projection.points,
     runsOutAt: projection.runsOutAt,
+    needsReset: Boolean(reset) && !projection.runsOutAt && Boolean(project(scheduled).runsOutAt),
     refills: refills.filter((r) => r.at <= until),
     resets: resets.filter((g) => g.at <= until),
     // The next reset, with any landing right after it (groupResets).

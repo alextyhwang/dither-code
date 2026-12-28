@@ -12,6 +12,7 @@ import { CALENDAR_AGENDA_ENDPOINT, FETCH_ENDPOINTS, TASKS_PAGE_ENDPOINT } from "
 import { T3_ORIGIN } from "./personal.js";
 import { startFileWatch } from "./selfUpdate.js";
 import { isTaskRoute } from "./tasks.js";
+import { fetchResetSignal } from "./resetSignal.js";
 
 const failure = (error) => ({ ok: false, status: 0, error: error instanceof Error ? error.message : String(error) });
 
@@ -92,6 +93,9 @@ const handlers = {
   "t3plus/calendar": () => fetchCalendar(),
   "t3plus/task-request": (message) => fetchTaskRequest(message.request),
   "t3plus/tasks-signin": (_message, sender) => openTasksSignIn(sender, { windows: chrome.windows }),
+  "t3plus/reset-signal": (message) => ["codex", "claude"].includes(message?.kind)
+    ? fetchResetSignal(message.kind).then((reset) => ({ ok: true, reset }))
+    : Promise.resolve({ ok: false, status: 400, error: "Invalid reset kind." }),
 };
 
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {

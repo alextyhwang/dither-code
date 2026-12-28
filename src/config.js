@@ -258,6 +258,7 @@ export const STORAGE_KEYS = Object.freeze({
   homeFeedCache: "t3plus.homeFeed.cache.v1",
   /** What T3's Usage page showed: limits, their history and daily amounts (pageUsage.js). */
   pageUsage: "t3plus.pageUsage.v1",
+  resetSignal: "t3plus.resetSignal.v1",
   /** Assistant group view state: { expanded } (a viewing choice, local). */
   assistantGroup: "t3plus.assistantGroup.v1",
   /** Project -> profile choices made in dither-code, on top of t3plus.json (projectProfiles.js). */
@@ -335,6 +336,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     limits: true,
     /** Its Cost and Tokens charts: dithered, with a zoom between time ranges (usageDither.js). */
     charts: true,
+    /** Mark announced Codex and Claude resets on pool graphs. */
+    predictedResets: true,
   }),
   demo: Object.freeze({
     /** Screenshot mode: stand-in titles, projects and message text (demoMode.js). */
