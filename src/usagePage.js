@@ -12,8 +12,8 @@ import { createHomeView } from "./homeWidgets.js";
 // and Tokens tabs keep T3's layout; only their chart is dithered (usageDither.js).
 
 const POOL_KINDS = ["claude", "codex"];
-/** Limits not worth a bar: Claude's own one for Fable, and a free Codex account's monthly one. */
-const HIDDEN_LIMITS = { claude: /^fable\b/i, codex: /^month/i };
+/** Limits not worth a bar: Claude's own ones for Fable and monthly spend, and a free Codex account's monthly one. */
+const HIDDEN_LIMITS = { claude: /^(fable\b|month)/i, codex: /^month/i };
 const BAR_MASKS = { "--t3plus-bar-mask": ditherFadeMaskUrl(), "--t3plus-bar-empty-mask": bayerMaskUrl(0.25) };
 
 export function createUsagePage(doc) {

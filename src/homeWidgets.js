@@ -77,7 +77,7 @@ const fmtWhen = (ms, now) => {
  * graph of one pool for its section on T3's Limits page (usagePage.js); the
  * default is the home grid.
  */
-export function createHomeView(doc, { variant = "home" } = {}) {
+export function createHomeView(doc, { variant = "home", openUsage = null } = {}) {
   const h = createBuilder(doc);
   const svgEl = (tag, attrs = {}) => {
     const el = doc.createElementNS(SVG_NS, tag);
@@ -240,11 +240,36 @@ export function createHomeView(doc, { variant = "home" } = {}) {
     ];
   }
 
+  /** Page readings (pageUsage.js) get old between visits: say so, and open the page that renews them. */
+  const OLD_MS = 30 * 60000;
+  function readAtNote(feed, kind, now) {
+    const at = feed.source === "page" ? feed.readAt[kind] : null;
+    if (!at || now.getTime() - at < OLD_MS) return null;
+    const label = `As of ${fmtWhen(at, now.getTime())}`;
+    if (!openUsage) return h("span", { class: "t3plus-w-muted", text: label });
+    const button = h("button", { type: "button", class: "t3plus-w-link", text: label, title: "Open T3's Usage page to update" });
+    button.addEventListener("click", openUsage);
+    return button;
+  }
+
+  /** Before the first reading: one card that opens the page the graphs are read from. */
+  function startCard() {
+    const button = h("button", { type: "button", class: "t3plus-button t3plus-w-start-button", text: "Show my graphs" });
+    button.addEventListener("click", () => openUsage?.());
+    return card("start", "Usage graphs", "gauge", null, [
+      h("p", { class: "t3plus-w-start-text", text: "See your Codex and Claude limits, activity and spend here. This opens T3's Usage page once to read them." }),
+      button,
+    ]);
+  }
+
   function poolCard(feed, kind, now, detailed = false) {
     const title = kind === "codex" ? "Codex pool" : "Claude pool";
     // Seven days is the deliberately bounded zoom-out view. A pinch can then
     // focus on any day without making the chart's labels or projection vanish.
-    const pool = poolModel(feed, kind, now.getTime(), { back: 3.5, ahead: 3.5 });
+    // A new recording has no days behind it yet: the chart starts where it does.
+    const first = feed?.source === "page" ? (kind === "codex" ? feed.codexSeries : feed.claudeSeries)[0]?.t ?? now.getTime() : 0;
+    const back = Math.min(3.5, Math.max(0.35, ((now.getTime() - first) / 86400000) * 1.05));
+    const pool = poolModel(feed, kind, now.getTime(), { back, ahead: 3.5 });
     if (!pool) return card(`pool t3plus-w-${kind}`, title, "gauge", null, [empty(feed ? "No limits reported." : "Waiting for the home feed…")]);
     const color = POOL_COLORS[kind];
     const W = 300;
@@ -366,7 +391,7 @@ export function createHomeView(doc, { variant = "home" } = {}) {
       pool.nextRefill ? h("span", { class: "t3plus-w-next", title: resetTitle(pool.nextRefill, "Next weekly reset") }, [`+${formatPercent(pool.nextRefill.amount)} `, h("span", { class: "t3plus-w-muted", text: fmtWhen(pool.nextRefill.at, pool.now) })]) : null,
     ]);
     if (detailed) return h("div", { class: `t3plus-w-pool t3plus-w-${kind}` }, [head, poolPlot, axis]);
-    return card(`pool t3plus-w-${kind}`, title, "gauge", [status], [head, poolPlot, axis]);
+    return card(`pool t3plus-w-${kind}`, title, "gauge", [readAtNote(feed, kind, now) ?? status], [head, poolPlot, axis]);
   }
 
   function resetTitle(group, heading = "Weekly reset") {
@@ -500,6 +525,11 @@ export function createHomeView(doc, { variant = "home" } = {}) {
         element.replaceChildren(poolCard(model.feed, model.kind === "codex" ? "codex" : "claude", now, variant === "limits"));
         return true;
       }
+      const page = model.feed?.source === "page";
+      if (page && !model.feed.readAt.codex && !model.feed.readAt.claude && !model.feed.spend.size) {
+        element.replaceChildren(startCard());
+        return true;
+      }
       const projects = model.feed ? profileProjectSet(model.feed, model.profile) : new Set();
       const tipTarget = (el, content) => {
         el.classList.add("t3plus-w-tip-target");
@@ -512,7 +542,10 @@ export function createHomeView(doc, { variant = "home" } = {}) {
             model.feed.status ? statusCard(ui, model.feed.status, now) : null,
           ].filter(Boolean)
         : [];
-      element.replaceChildren(poolCard(model.feed, "codex", now), poolCard(model.feed, "claude", now), activityCard(model.feed, projects, now), usageCard(model.feed, now), ...extras);
+      // A provider that T3's page does not list has no card to fill.
+      const pools = ["codex", "claude"].filter((kind) => !page || model.feed.readAt[kind]);
+      const days = page && !model.feed.spend.size ? [] : [activityCard(model.feed, projects, now), usageCard(model.feed, now)];
+      element.replaceChildren(...pools.map((kind) => poolCard(model.feed, kind, now)), ...days, ...extras);
       return true;
     },
     /** Removes the tooltip from <body> (dither-code stopped). */

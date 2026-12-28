@@ -1,6 +1,6 @@
 /**
  * The command that installs, updates and (with " remove" after it) removes dither-code in a
- * browser or T3's desktop app: the `t3plus` package on npm, from tools/npx/.
+ * browser or T3's desktop app: the `dither-code` package on npm, from tools/npx/.
  */
 export const INSTALL_COMMAND = "npx dither-code";
 

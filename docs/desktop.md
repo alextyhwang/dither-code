@@ -104,10 +104,11 @@ Frontend** before `--remove`. From a checkout, `npm install` and `npm run build:
 | Glow, wallpapers, your own image, glass composer | Yes |
 | Bot rows, routines, title-first rows | Yes. Bot status text needs the feeds, see below |
 | Usage page panels and charts, with their switches | Yes |
+| Codex and Claude pools, Activity and Usage graphs | Yes, from T3's own Usage page |
 | Screenshot mode, dither-code Settings, Export and Import | Yes |
 | Profile tabs | With a local `t3plus.json` pasted in dither-code Settings |
 | Compact sidebar header | No. The app's top row holds the macOS window buttons and moves the window |
-| Feeds: pool graphs, usage widgets, bot status, Weather and Status cards | No. A page can't read them without the extension's worker |
+| Feeds: round-the-clock usage history, bot status, Weather and Status cards | No. A page can't read them without the extension's worker |
 | Tasks and Calendar | No, for the same reason |
 | Floating browser preview | Not for tabs on this computer: the app draws those natively, and dither-code leaves them alone. Streamed tabs from other computers are untested |
 | Settings sync through Chrome | No. Settings stay in the app |

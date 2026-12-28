@@ -184,16 +184,16 @@ const HOUR = 3600000;
 /**
  * Projects a pool forward "as usual": the recorded burn rate of the last day
  * (only the drops count; refills are not burn), plus each account's weekly
- * refill at its reset time. Returns points every 30 minutes and when the pool
+ * refill at its reset time. `usualBurn` stands in until two hours are recorded. Returns points every 30 minutes and when the pool
  * first runs out.
  */
-export function projectPool({ recorded, left, cap, refills, now, until, accountStates = null }) {
+export function projectPool({ recorded, left, cap, refills, now, until, accountStates = null, usualBurn = 0 }) {
   const dayAgo = now - 24 * HOUR;
   const recent = recorded.filter((p) => p.t >= dayAgo);
   let drop = 0;
   for (let i = 1; i < recent.length; i += 1) drop += Math.max(0, recent[i - 1].left - recent[i].left);
   const span = recent.length > 1 ? (recent.at(-1).t - recent[0].t) / HOUR : 0;
-  const burn = span >= 2 ? drop / span : 0; // percent per hour
+  const burn = span >= 2 ? drop / span : usualBurn; // percent per hour
   const points = [{ t: now, left }];
   const queue = [...refills].filter((r) => r.at > now && r.at <= until).sort((a, b) => a.at - b.at);
   const balances = Array.isArray(accountStates)
@@ -254,6 +254,12 @@ const weeklyRefills = (states) =>
     if (!a.resetAt || a.remaining >= a.weight) return [];
     return [{ id: a.id, label: a.label, at: a.resetAt, amount: Math.round(a.weight) }];
   });
+
+/** Percent per hour each account has used since its week began, added up: a pace before any history. */
+const weekPace = (states, now) => states.reduce((sum, a) => {
+  const elapsed = a.resetAt ? (now - (a.resetAt - 168 * HOUR)) / HOUR : 0;
+  return elapsed >= 3 ? sum + (a.weight - a.remaining) / elapsed : sum;
+}, 0);
 
 /** Resets this close together read as one: they land at about the same time. */
 export const RESET_GROUP_MS = 3 * HOUR;
@@ -377,7 +383,7 @@ export function poolModel(feed, kind, now = Date.now(), { back = 3, ahead = 3 } 
   const until = now + ahead * 24 * HOUR;
   const refills = weeklyRefills(states).filter((r) => r.at > now);
   const shown = recorded.filter((p) => p.t >= from && p.t <= now);
-  const projection = projectPool({ recorded, left, cap, refills, now, until, accountStates: states });
+  const projection = projectPool({ recorded, left, cap, refills, now, until, accountStates: states, usualBurn: feed.source === "page" ? weekPace(states, now) : 0 });
   refills.sort((a, b) => a.at - b.at);
   const resets = groupResets(refills);
   return {

@@ -8,6 +8,13 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
   logo are new, and the repository is `alextyhwang/dither-code`. Your settings stay.
 - The command is now `npx dither-code`. Run it once and it updates the copy you have, in the
   same folder; there is nothing to remove or load again.
+- **The Codex, Claude, Activity and Usage graphs need no setup.** Click **Show my graphs** on the
+  new-thread page once. dither-code reads the numbers from T3's own Usage page while it is open and
+  keeps them in your browser. It works in the desktop app too. A usage feed still works and is only
+  needed for history while T3 is closed.
+- The graphs under the composer no longer show a scroll bar.
+- Usage page, Limits: Claude's monthly spend is left out like the other monthly limits, and a long
+  account name no longer pushes the reset time out of its bar.
 - Bot threads can use `[[dither-code:bot:v1]]` in their title. `[[t3plus:bot:v1]]` still works.
 - Release ZIPs are named `dither-code-vX.Y.Z.zip`. Install folders, feed files (`t3plus*.json`)
   and saved settings keep their old names inside, so nothing you set up breaks.

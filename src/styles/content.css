@@ -2291,8 +2291,7 @@ html[data-t3plus-backdrop] [data-chat-composer-overlay="true"].inset-0 [data-slo
   gap: 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
+  scrollbar-width: none; /* still scrolls; a bar beside the cards looked like part of them */
   color: var(--foreground);
   font-size: 0.75rem;
   pointer-events: auto;
@@ -2398,6 +2397,29 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
 }
 
 .t3plus-w-muted,
+.t3plus-w-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.t3plus-w-link:hover, .t3plus-w-link:focus-visible {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+/* Before the first reading: one card across the grid (pageUsage.js). */
+.t3plus-w-start {
+  grid-column: 1 / -1;
+}
+.t3plus-w-start-text {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.t3plus-w-start-button {
+  align-self: flex-start;
+}
 .t3plus-w-empty {
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
@@ -2684,7 +2706,7 @@ html[data-t3plus-glass] :is(.t3plus-w, [data-thread-details-card]) {
   font-size: 0.6875rem;
   text-shadow: 0 0 2px var(--background), 0 0 2px var(--background);
 }
-[data-t3plus-limits-section] button[aria-label] > div:last-child > span:first-child { flex: none; text-shadow: none; }
+[data-t3plus-limits-section] button[aria-label] > div:last-child > span:first-child { flex: 0 1 auto; min-width: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: none; } /* a long name gives way, not the reset */
 [data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(2) { font-weight: 500; }
 [data-t3plus-limits-section] button[aria-label] > div:last-child > span:nth-child(3) {
   font-size: 0.625rem;

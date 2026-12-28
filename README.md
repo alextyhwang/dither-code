@@ -21,12 +21,15 @@ with the T3 Code team.</sub>
 
 ### Usage you can read at a glance
 
-T3's Usage page gets one panel per provider, with every limit as a compact dithered bar. That works
-as soon as you install it. The graphs and cards below need more: a [usage feed](docs/setup.md) you
-host yourself and a build from source, in the browser only. With the feed, each panel can show the Claude or Codex pool, a forecast at
-your usual pace, a tokens-per-day heatmap and T3's usage and spend charts. Optional Weather and
-Status cards sit under the new-thread composer, and the current provider's pool appears in thread
-details.
+Four graphs sit under the new-thread composer: what is left of your Codex and Claude limits, a
+tokens-per-day heatmap, and your usage and spend. The pools show the next reset and whether you will
+run out at your usual pace. T3's Usage page gets one panel per provider, with every limit as a
+compact dithered bar.
+
+There is nothing to set up. Click **Show my graphs** once: it opens T3's own Usage page, and
+dither-code draws what that page shows. The numbers are kept in your browser and update each time the
+Usage page is open, so the pools' history grows from the day you install it. To keep them updating
+while T3 is closed, or to add Weather and Status cards, you can run a [usage feed](docs/setup.md).
 
 ![T3's Usage page with Claude and Codex panels](docs/images/usage-limits.png)
 
@@ -113,7 +116,8 @@ folders and feed files keep `t3plus` in their names so existing setups don't bre
 
 ## Integrations
 
-Optional feeds publish small JSON files for usage, profiles, bot status, Weather and Status cards.
+Everything above works without these. Optional feeds publish small JSON files for round-the-clock
+usage history, profiles, bot status, Weather and Status cards.
 They are configured for your own machine in `src/personal.js`. See [docs/setup.md](docs/setup.md)
 for the feed layout, privacy boundaries and release setup.
 
@@ -121,7 +125,9 @@ for the feed layout, privacy boundaries and release setup.
 
 The browser content script runs only on `https://app.t3.codes/*`. Its permissions are `storage`,
 `alarms` and the exact feed origins you add. It does not call T3's API, read cookies or send your
-T3 data anywhere. The background worker fetches feed files at exact URLs without cookies or
+T3 data anywhere. For the usage graphs it reads the numbers on T3's Usage page while you have that page
+open, and keeps them in the extension's storage: percentages, reset times, account labels as T3 shows
+them (never an email address) and daily totals. The background worker fetches feed files at exact URLs without cookies or
 redirects.
 
 The desktop build is different. A custom frontend has the access T3 gives its own interface,

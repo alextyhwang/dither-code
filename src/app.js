@@ -30,6 +30,7 @@ import { threadIdFromKey, threadKeyFromPath, threadPath } from "./threadKey.js";
 import { isDesktopApp, routeAnchor, routePath } from "./route.js";
 import { DRAFT_DETAILS_ATTRIBUTES, createDraftDetails, detailsContentHost } from "./draftDetails.js";
 import { createUsageDither } from "./usageDither.js";
+import { createUsageReader } from "./pageUsage.js";
 import { createUsagePage } from "./usagePage.js";
 import { createDemoMode } from "./demoMode.js";
 import { providerKind } from "./homeData.js";
@@ -848,6 +849,7 @@ export function createT3Plus(deps) {
       usageDither.clear();
       usageDitherWasShown = false;
     }
+    usageReader?.sync(isUsagePage());
     syncDemo();
     // Last: the glow is measured from the composer, which the steps above can
     // move (the home widgets lay the new-thread hero out top-down, and the
@@ -1069,9 +1071,13 @@ export function createT3Plus(deps) {
       : null;
   }
   const panel = createAppearancePanel(doc, actions, { assetUrl });
-  const home = createHomeView(doc);
+  const openUsage = () => {
+    usageReader?.wantLimits();
+    routerNavigate(win, "/usage");
+  };
+  const home = createHomeView(doc, { openUsage });
   const usagePage = createUsagePage(doc);
-  const detailsPool = createHomeView(doc, { variant: "pool" });
+  const detailsPool = createHomeView(doc, { variant: "pool", openUsage });
   const draftDetails = createDraftDetails({
     win, doc, now: nowMs, schedule: () => watcher.schedule(),
     feeds: { tasks: deps.tasksFeed, calendar: deps.calendarFeed },
@@ -1095,6 +1101,18 @@ export function createT3Plus(deps) {
     previewDock: (card) => floatingPreview.dockLimit(card),
   });
   const usageDither = createUsageDither(doc);
+  // Without a server feed, T3's own Usage page is where the graphs' numbers come from.
+  const usageReader = deps.homeFeed?.record ? createUsageReader({
+    win,
+    doc,
+    store: deps.homeFeed,
+    onFeed: (feed) => {
+      if (!feed) return;
+      state.homeFeed = feed;
+      watcher.schedule();
+    },
+    hold: (work) => (state.settings.usagePage.charts ? usageDither.hold(work) : work()),
+  }) : null;
   let usageDitherWasShown = false;
   const assistantHome = createAssistantHome({
     win,
@@ -1326,6 +1344,7 @@ export function createT3Plus(deps) {
       detailsPool.destroy();
       draftDetails.stop();
       assistantHome.stop();
+      usageReader?.stop();
       usageDither.clear();
       for (const el of doc.querySelectorAll(`[${T3PLUS.detailsPoolAttr}]`)) el.removeAttribute(T3PLUS.detailsPoolAttr);
       sidebarResize?.disconnect();

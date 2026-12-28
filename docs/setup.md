@@ -1,8 +1,9 @@
 # Setting up feeds and integrations
 
-The glow, glass composer, wallpapers, screenshot mode and bot faces work without any of
-this. The usage widgets, bot status, profile tabs and the optional integrations below
-need a build that knows where their data lives.
+The glow, glass composer, wallpapers, screenshot mode, bot faces and usage graphs work without
+any of this. The graphs read T3's own Usage page when you open it (`src/pageUsage.js`). A feed
+adds history while T3 is closed, and bot status, profile tabs and the optional integrations
+below need one: a build that knows where their data lives.
 
 ## Configuring a build
 

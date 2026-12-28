@@ -213,7 +213,7 @@ test("app: four compact cards mount under the hero composer (and only there) and
 // the older full-size page, whose scroll area has no presentation box.
 const usagePage = ({ tab, dialog = true }) => {
   const column = `<div class="mx-auto flex w-full flex-col gap-6 max-w-5xl">${tab === "Limits"
-    ? `<div class="flex flex-col gap-8">${["Antigravity", "Claude", "Codex"].map((name) => `<section id="${name}"><div><h2><svg></svg>${name}</h2></div>${["Session", "Weekly", { Claude: "Fable", Codex: "Monthly" }[name]].filter(Boolean).map((limit) => `<div class="limit"><div><span>${limit}</span></div><div class="@container/pool min-w-0"><div><button aria-label="A: 5% left"></button></div></div></div>`).join("")}</section>`).join("")}</div>`
+    ? `<div class="flex flex-col gap-8">${["Antigravity", "Claude", "Codex"].map((name) => `<section id="${name}"><div><h2><svg></svg>${name}</h2></div>${["Session", "Weekly", { Claude: "Monthly spend", Codex: "Monthly" }[name]].filter(Boolean).map((limit) => `<div class="limit"><div><span>${limit}</span></div><div class="@container/pool min-w-0"><div><button aria-label="A: 5% left"></button></div></div></div>`).join("")}</section>`).join("")}</div>`
     : '<section id="native"><svg role="img" aria-label="Daily processed tokens by provider"></svg></section>'}</div>`;
   const page = `
     <div><nav aria-label="Usage breadcrumb"><h1>Usage</h1></nav>
@@ -253,7 +253,7 @@ for (const dialog of [true, false]) {
         assert.equal(section.querySelectorAll(`.t3plus-w-${name.toLowerCase()} .t3plus-w-plot`).length, 1);
         assert.equal(section.getAttribute("data-t3plus-limits-section"), name.toLowerCase());
         assert.deepEqual([...section.querySelectorAll("[data-t3plus-limit-card]")].map((el) => [el.firstElementChild.textContent, el.getAttribute("data-t3plus-limit-card")]),
-          [["Session", ""], ["Weekly", ""], [name === "Claude" ? "Fable" : "Monthly", "hidden"]]);
+          [["Session", ""], ["Weekly", ""], [name === "Claude" ? "Monthly spend" : "Monthly", "hidden"]]);
       }
       assert.equal(graphs().length, 2, "no graph for a provider without a pool");
       assert.equal(doc.getElementById("Antigravity").getAttribute("data-t3plus-limits-section"), "", "still in the theme");

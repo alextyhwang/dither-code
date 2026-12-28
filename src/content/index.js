@@ -12,6 +12,7 @@ import { exportAll, importAll, mirrorToSync, restoreBackups } from "../backup.js
 import { createBackdropRenderer } from "../backdropRenderer.js";
 import { createBotFeed } from "../botFeed.js";
 import { createHomeFeed } from "../homeData.js";
+import { createPageUsage } from "../pageUsage.js";
 import { createTasksFeed } from "../tasks.js";
 import { createCalendarFeed } from "../calendar.js";
 import { createBotStore } from "../bots.js";
@@ -102,8 +103,8 @@ const app = createT3Plus({
   groupViewStore: createGroupViewStore(area, changed),
   projectProfileStore: createProjectProfileStore(area, changed),
   botFeed: createBotFeed({ area, fetchRemote }),
-  // Without a feed (FEED_BASE) there are no pools: T3's own usage rows stay.
-  homeFeed: HOME_FEED_ENDPOINT ? createHomeFeed({ area, fetchRemote }) : null,
+  // Without a feed (FEED_BASE), the graphs use what T3's Usage page showed.
+  homeFeed: HOME_FEED_ENDPOINT ? createHomeFeed({ area, fetchRemote }) : createPageUsage({ area }),
   assistantGroup: ASSISTANT_GROUP,
   // Tasks and Calendar need a task API (TASKS_BASE); without one they stay off.
   calendarFeed: TASKS_BASE ? createCalendarFeed({

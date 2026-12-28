@@ -150,6 +150,16 @@ export function createUsageDither(doc) {
         preload = null;
       } else preload ??= win.setTimeout(loadAhead, PRELOAD_DELAY_MS);
     },
+    /** Runs `work`, which shows other tabs or ranges and returns before a paint, without following it. */
+    async hold(work) {
+      held = true;
+      try {
+        return await work();
+      } finally {
+        held = false;
+        this.sync();
+      }
+    },
     /** Puts T3's chart back exactly as it was (dither-code stopped). */
     clear() {
       win.clearTimeout(preload);

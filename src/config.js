@@ -63,6 +63,8 @@ export const T3_SELECTORS = Object.freeze({
   /** The Usage page chart (UsageProviderChart): since 2026-12 an unnamed SVG known by its fixed viewBox (its name
    *  moved to a hidden table); before that, "Daily processed tokens by provider". */
   usageChart: 'svg[viewBox="0 0 960 260"][preserveAspectRatio="none"], svg[role="img"][aria-label$=" by provider"]',
+  /** The Usage page's environment and provider filters, in its breadcrumb. */
+  usageFilters: 'nav[aria-label="Usage breadcrumb"] button',
   /** Present only on the Usage page's Limits tab (UsagePage.tsx), whether T3 shows the page full size or as
    *  a dialog: the refresh button's label for that tab, else the pressed Limits toggle. */
   usageLimitsTab: 'button[aria-label="Refresh limits"], button[data-slot="toggle"][aria-pressed="true"][title^="Limits"]',
@@ -254,6 +256,8 @@ export const STORAGE_KEYS = Object.freeze({
   botFeedCache: "t3plus.botFeed.cache.v1",
   /** Last good copy of t3plus-home.json (home widget data). */
   homeFeedCache: "t3plus.homeFeed.cache.v1",
+  /** What T3's Usage page showed: limits, their history and daily amounts (pageUsage.js). */
+  pageUsage: "t3plus.pageUsage.v1",
   /** Assistant group view state: { expanded } (a viewing choice, local). */
   assistantGroup: "t3plus.assistantGroup.v1",
   /** Project -> profile choices made in dither-code, on top of t3plus.json (projectProfiles.js). */

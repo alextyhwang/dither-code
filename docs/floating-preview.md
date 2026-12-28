@@ -32,7 +32,7 @@ leaving bars, and it stays right-aligned.
   frame's inline `width`/`height` to `width x round(width / ratio)`. dither-code reads
   that inline size and snaps it to a common ratio (16:10, 16:9, 4:3, 3:2, 21:9)
   when one reproduces T3's rounding; other ratios are used as measured. The
-  painted canvas agrees: an agent-browser live view is a 1280x800 tab, its
+  painted canvas agrees: a streamed browser is a 1280x800 tab, its
   floating frame is 320x200 and its canvas 240x150, all 16:10. Locking to the
   tab's ratio is what removes the bars; a 16:9 frame would bring them back.
   16:9 is used only when the frame carries no readable size.

@@ -85,7 +85,7 @@ const limits = await evaluate(`["claude", "codex"].map((kind) => {
   return { kind, section: box(section), graph: box(section.querySelector(".t3plus-w-plot") ?? section.firstElementChild), cards: cards.map(box), names: cards.map((el) => el.firstElementChild.firstElementChild.textContent),
     bars: bars.length, legend: [...section.querySelectorAll('[class*="@container/pool"] button:not([aria-label])')].filter((b) => b.getClientRects().length).length,
     undithered: bars.filter((b) => !getComputedStyle(b.firstElementChild.firstElementChild).maskImage.includes("svg")).length,
-    clipped: bars.filter((b) => [b.lastElementChild, ...b.lastElementChild.children].some((e) => e.scrollWidth > e.clientWidth + 1 && !/^Resets/.test(e.lastChild?.textContent ?? ""))).map((b) => b.getAttribute("aria-label")) };
+    clipped: bars.filter((b) => [b.lastElementChild, ...[...b.lastElementChild.children].slice(1)].some((e) => e.scrollWidth > e.clientWidth + 1 && !/^Resets/.test(e.lastChild?.textContent ?? ""))).map((b) => b.getAttribute("aria-label")) };
 })`);
 console.log(JSON.stringify(limits, null, 1));
 for (const p of limits) {
