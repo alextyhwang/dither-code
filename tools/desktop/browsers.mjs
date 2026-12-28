@@ -7,7 +7,7 @@
 // once. After that dither-code reloads itself when these files change (src/selfUpdate.js).
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { basename, delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { isInside, refuse } from "./stamp.mjs";
@@ -83,7 +83,11 @@ export async function findBrowsers({ platform, home, env, read = quiet, macPlace
     }
     for (const command of browser.commands ?? []) {
       for (const place of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
-        if (await exists(join(place, command))) return { ...entry, open: [join(place, command)], profiles: browser.config ? join(env.XDG_CONFIG_HOME || join(home, ".config"), browser.config) : null, isDefault: browser.commands.includes(chosen.command) };
+        const path = join(place, command);
+        // Ubuntu's Chromium is a Snap: it keeps its profile elsewhere and cannot open hidden folders.
+        const snap = await exists(path) && (/^\/snap\//.test(path.replaceAll("\\", "/")) || /\/snap(\/|$)/.test((await realpath(path).catch(() => "")).replaceAll("\\", "/")));
+        if (snap) return { ...entry, open: [path], snap: true, profiles: browser.config ? join(home, "snap", command, "common", browser.config) : null, isDefault: browser.commands.includes(chosen.command.replace(/_.*$/, "")) };
+        if (await exists(path)) return { ...entry, open: [join(place, command)], profiles: browser.config ? join(env.XDG_CONFIG_HOME || join(home, ".config"), browser.config) : null, isDefault: browser.commands.includes(chosen.command) };
       }
     }
     return null;
@@ -102,7 +106,10 @@ async function otherChromium({ platform, chosen, read }) {
     const folder = dirname(chosen.exe);
     const inside = await readdir(folder).catch(() => []);
     if (!(await Promise.all(["", ...inside.filter((name) => /^\d+\./.test(name))].map((name) => exists(join(folder, name, PAK))))).some(Boolean)) return null;
-    return { ...entry, name: basename(chosen.exe).replace(/\.exe$/i, ""), open: [chosen.exe] };
+    // "chrome.exe" says nothing: many are called that, in <maker>/<browser>/Application.
+    const file = basename(chosen.exe).replace(/\.exe$/i, "");
+    const above = /^application$/i.test(basename(folder)) ? basename(dirname(folder)) : "";
+    return { ...entry, name: /^(chrome|browser|launcher)$/i.test(file) && above ? above : file, open: [chosen.exe] };
   }
   if (platform === "darwin" && /^[\w.-]+$/.test(chosen.id ?? "")) {
     const app = (await read("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == '${chosen.id}'c`])).split("\n")[0];
@@ -115,12 +122,18 @@ async function otherChromium({ platform, chosen, read }) {
   return null;
 }
 
+/** spawn, or null where it throws at once: Windows does for a program its policy blocks. */
+function start(...how) {
+  try { return spawn(...how); } catch { return null; }
+}
+
 /** Starts the browser, at `url` when given. False when it did not start. */
 export async function openBrowser(browser, url) {
   if (!browser.open) return false;
   const [command, ...args] = browser.open;
   return new Promise((done) => {
-    const child = spawn(command, url ? [...args, url] : args, { detached: true, stdio: "ignore" });
+    const child = start(command, url ? [...args, url] : args, { detached: true, stdio: "ignore" });
+    if (!child) { done(false); return; }
     child.once("error", () => done(false));
     child.once("spawn", () => { child.unref(); done(true); });
   });
@@ -132,7 +145,8 @@ export async function copyText(text, { platform, env }) {
   const [command, args, data] = platform === "win32" ? ["clip.exe", [], Buffer.from(`\ufeff${text}`, "utf16le")]
     : platform === "darwin" ? ["/usr/bin/pbcopy", [], text] : wayland ? ["wl-copy", [], text] : ["xclip", ["-selection", "clipboard"], text];
   return new Promise((done) => {
-    const child = spawn(command, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+    const child = start(command, args, { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
+    if (!child) { done(false); return; }
     child.once("error", () => done(false));
     child.once("close", (code) => done(code === 0));
     child.stdin.on("error", () => {});

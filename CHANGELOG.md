@@ -18,6 +18,10 @@ Short history of dither-code releases (called t3+ before 0.32.0). Details live i
   a warning in the sidebar.
 - Usage page, Limits: Claude's monthly spend is left out like the other monthly limits, and a long
   account name no longer pushes the reset time out of its bar.
+- **A sturdier installer.** `npx dither-code help` and `version` answer. A stuck or blocked download
+  stops with the real reason and a link to install by hand, instead of blaming your Node version. A
+  blocked clipboard no longer ends the setup, a long folder no longer hides that it was copied, and
+  without a terminal it uses your browser when there is no desktop app.
 - Bot threads can use `[[dither-code:bot:v1]]` in their title. `[[t3plus:bot:v1]]` still works.
 - Release ZIPs are named `dither-code-vX.Y.Z.zip`. Install folders, feed files (`t3plus*.json`)
   and saved settings keep their old names inside, so nothing you set up breaks.

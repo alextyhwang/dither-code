@@ -61,6 +61,7 @@ works even when the page is blank. On Windows, tap **Alt** to show it.
 | After the command | |
 | --- | --- |
 | ` desktop` | Only the desktop app, without the question |
+| ` help`, ` version` | Words about it. Changes nothing |
 | ` browser` | Only your browser ([README](../README.md#browser)) |
 | ` remove` | Undo everything, in the browser too |
 | ` check` | Say whether a run is needed; writes nothing |

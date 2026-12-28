@@ -94,7 +94,11 @@ test("npx: the launcher runs the latest installer, passes the word after it, and
   assert.match(text, /Nothing to remove/);
   const failed = await launch("missing.mjs");
   assert.equal(failed.code, 1);
-  assert.match(failed.text, /needs Node 20 or newer.*HTTP 404/);
+  assert.match(failed.text, /GitHub has no dither-code release[\s\S]*install by hand instead: https/);
+  assert.doesNotMatch(failed.text, /needs Node/);
+  const page = await launch("page.mjs");
+  assert.equal(page.code, 1);
+  assert.match(page.text, /Sign in to the network first/);
 });
 
 test("the documentation has these exact commands", async () => {

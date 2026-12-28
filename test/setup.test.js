@@ -1,12 +1,12 @@
 // `npx dither-code` for browsers and the choice between them and the desktop app. Every
 // path is in a temporary folder; no real browser, clipboard or setting is touched.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
-import { browserData, extensionFolder, extensionId, findBrowsers, lastRan, readDefault, writeExtension } from "../tools/desktop/browsers.mjs";
+import { browserData, extensionFolder, extensionId, findBrowsers, lastRan, openBrowser, readDefault, writeExtension } from "../tools/desktop/browsers.mjs";
 import { pack, unpack } from "../tools/desktop/bundle.mjs";
 import { setup } from "../tools/desktop/setup.mjs";
 import { Cancelled, LOGO, barFrame, createUi, fit, logoFrame } from "../tools/desktop/ui.mjs";
@@ -132,7 +132,14 @@ for (const platform of ["darwin", "win32", "linux"]) {
       assert.deepEqual(pc.desktop, [["app", "/x/T3 Code.app"]]);
       pc.terminal = false;
       await pc.run();
-      assert.deepEqual([pc.desktop, pc.menus], [[[]], []], "as before the browser choice");
+      assert.deepEqual([pc.desktop, pc.menus], [[], []], "no desktop app here: the browser, without a question");
+      assert.match(pc.said(), /Load unpacked/);
+      await pc.run("remove");
+      const { browsers } = pc;
+      pc.browsers = [];
+      await pc.run();
+      assert.deepEqual([pc.desktop, pc.menus], [[[]], []], "nothing found: the desktop installer says so");
+      pc.browsers = browsers;
     } else assert.equal(await pc.run("desktop"), 1);
     pc.terminal = false;
     assert.equal(await pc.run("browser"), 0);
@@ -143,6 +150,67 @@ for (const platform of ["darwin", "win32", "linux"]) {
     assert.match(pc.said(), /needs Chrome, Edge, Brave/);
   });
 }
+
+for (const platform of ["darwin", "win32", "linux"]) test(`${platform}: help, version and check answer without changing anything`, () => computer(platform, async (pc) => {
+  for (const word of ["help", "--help", "-h"]) {
+    assert.equal(await pc.run(word), 0);
+    assert.match(pc.said(), /npx dither-code remove/);
+  }
+  for (const word of ["version", "--version", "-v"]) { assert.equal(await pc.run(word), 0); assert.equal(pc.said(), "1.0.0"); }
+  assert.equal(await pc.run("check"), 2);
+  assert.match(pc.said(), /not in a browser here/);
+  assert.deepEqual([pc.menus, pc.opened, pc.copied, pc.desktop], [[], [], [], []]);
+  assert.equal(await stat(pc.data).catch(() => null), null, "nothing was written");
+  await pc.run("browser", "x");
+  pc.terminal = false;
+  await pc.run("browser");
+  pc.extension = files("1.1.0");
+  await pc.run("version");
+  assert.equal(pc.said(), "1.1.0 (yours, in the browser: 1.0.0)");
+}));
+
+test("a program the system will not start is a plain no, not a crash", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "t3plus-blocked-")));
+  try {
+    const file = join(root, "blocked.exe");
+    await writeFile(file, "");
+    assert.equal(await openBrowser({ open: [file] }), false);
+    assert.equal(await openBrowser({ open: [join(root, "missing.exe")] }), false);
+    assert.equal(await openBrowser({ open: null }), false);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("a long folder never hides that it was copied, and a missing clipboard says so once", async () => {
+  await computer("darwin", async (pc) => {
+    pc.picks = ["Chrome"];
+    let shown = "";
+    pc.onWait = async ({ actions, lines }) => { await actions.return(); shown = lines("…").at(-1); return "left"; };
+    assert.equal(await pc.run("browser"), 0);
+    assert.match(shown, /Enter copies the folder ✓ · a/);
+    assert.ok(shown.length < 80);
+  });
+});
+
+test("a Snap browser gets its own profile folder and a word about hidden folders", async () => {
+  await computer("linux", async (pc) => {
+    pc.browsers = [{ name: "Chromium", page: "chrome://extensions", open: ["/snap/bin/chromium"], profiles: join(pc.root, "none"), snap: true, isDefault: true }];
+    pc.terminal = false;
+    assert.equal(await pc.run("browser"), 0);
+    assert.match(pc.said(), /Snap, which cannot open hidden folders[\s\S]*cp -r/);
+  });
+});
+
+test("an unlisted Windows browser called chrome.exe goes by its folder's name", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "t3plus-other-")));
+  try {
+    const exe = join(root, "Acme", "Swift", "Application", "chrome.exe");
+    await touch(exe);
+    await touch(join(root, "Acme", "Swift", "Application", "140.0.1", "chrome_100_percent.pak"));
+    const read = async (_, [, key]) => (key.includes("UserChoice") ? "    ProgId    REG_SZ    SwiftHTM" : `    (Default)    REG_SZ    "${exe}" --single-argument %1`);
+    const [found] = await findBrowsers({ platform: "win32", home: root, env: {}, read });
+    assert.equal(found?.name, "Swift");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 test("finds browsers and the default one on each system", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "t3plus-browsers-")));
@@ -227,7 +295,9 @@ test("the logo and bar keep their size at every moment and color depth", () => {
   }
   assert.notDeepEqual(logoFrame(500), logoFrame(900), "it moves");
   assert.equal(barFrame(1234).length, 10);
-  assert.equal(plain(fit("\u001b[1mabcdef\u001b[0m", 3)), "abc");
+  assert.equal(plain(fit("\u001b[1mabcdef\u001b[0m", 3)), "ab…");
+  assert.equal(plain(fit("\u001b[1mabc\u001b[0m", 3)), "abc");
+  assert.equal(plain(fit("  \u001b[1mabc\u001b[0m   \u001b[2mnot found here\u001b[0m", 12)), "  abc   not…");
 });
 
 /** A terminal that keeps what is written and can type. */

@@ -32,11 +32,14 @@ export function logoFrame(ms, depth = 24) {
   const rise = 1 - (1 - Math.min(1, ms / 450)) ** 3;
   const left = Math.floor((columns - NAME[0].length) / 2);
   const pixel = (x, y) => {
-    if (NAME[y - 4]?.[x - left] === "#") return WHITE;
+    const ink = (dx, dy) => NAME[y - 4 + dy]?.[x - left + dx] === "#";
+    if (ink(0, 0)) return WHITE;
+    // The glow is dark right around the letters, so the name reads where it is brightest.
+    const beside = [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => ink(dx, dy)));
     const far = Math.hypot((x - columns / 2 + 0.5) / (columns / 2), (rows * 2 + 1 - y) / (rows * 2 + 2));
     const level = (1.12 * rise - far + 0.05 * Math.sin(ms / 420 + x / 5)) * 4.4;
     const step = Math.floor(level + (BAYER[y % 8][x % 8] + 0.5) / 64);
-    return step < 1 ? null : GLOW[Math.min(step, 4) - 1];
+    return step < 1 ? null : GLOW[Math.min(step, beside ? 1 : 4) - 1];
   };
   const paint = (color, back) => (color ? `${esc}${back ? 48 : 38};${depth >= 24 ? `2;${color.join(";")}` : `5;${to256(color)}`}m` : `${esc}${back ? 49 : 39}m`);
   return Array.from({ length: rows }, (_, row) => {
@@ -60,15 +63,16 @@ export function barFrame(ms, width = 10) {
 }
 
 const CONTROL = /\u001b\[[0-9;?]*[A-Za-z]/g;
-/** Cuts a line to the terminal's width, so a redraw never has to guess how it wrapped. */
+/** Cuts a line to the terminal's width, so a redraw never has to guess how it wrapped. A cut line ends in an ellipsis. */
 export function fit(line, columns) {
-  let room = columns;
+  const cut = [...line.replace(CONTROL, "")].length > columns;
+  let room = cut ? columns - 1 : columns;
   let out = "";
   let at = 0;
   for (const match of [...line.matchAll(CONTROL), { index: line.length, 0: "" }]) {
     const text = [...line.slice(at, match.index)].slice(0, room);
     room -= text.length;
-    out += text.join("") + match[0];
+    out += text.join("") + (cut && room === 0 && text.length ? "…" : "") + match[0];
     at = match.index + match[0].length;
   }
   return out;
@@ -126,13 +130,14 @@ export function createUi({ output = process.stdout, input = process.stdin, env =
     log: (line = "") => (view ? view.above(line) : write(`${line}\n`)),
 
     /** Lets the person pick one of `options` ({ value, label, note }). The logo plays above the first menu. */
-    async choose(title, options, { start = 0 } = {}) {
+    async choose(title, options, { start = 0, intro = "" } = {}) {
       const logo = !logoShown && roomForLogo();
       logoShown = true;
       let at = start;
       const wide = Math.max(...options.map(({ label }) => label.length));
       const lines = (ms, done) => [
         ...(logo ? ["", ...logoFrame(ms, depth), ""] : [""]),
+        ...(intro ? [`  ${paint.dim(intro)}`, ""] : []),
         `  ${paint.bold(title)}`, "",
         ...(done ? [`  ${paint.green("✓")} ${options[at].label}`] : [
           ...options.map(({ label, note }, i) => `  ${i === at ? paint.blue("›") : " "} ${i === at ? paint.bold(label) : label}${" ".repeat(wide - label.length)}   ${paint.dim(note ?? "")}`),

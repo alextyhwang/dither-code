@@ -6,6 +6,7 @@
 //   check              say what a run would do; writes nothing
 //   remove             undo everything
 //   app <path>         only this T3 Code desktop app
+//   help | version     words about it; writes nothing
 import { homedir } from "node:os";
 import { browserData, copyText, extensionFolder, extensionId, findBrowsers, lastRan, openBrowser, readInstalled, removeExtension, writeExtension } from "./browsers.mjs";
 import { readChoice, settingsFile } from "./frontend.mjs";
@@ -14,6 +15,18 @@ import { StampError, appPlaces, dataFolder, findApps, refuse } from "./stamp.mjs
 import { Cancelled, createUi } from "./ui.mjs";
 
 const T3_URL = "https://app.t3.codes";
+
+const HELP = `dither-code: an unofficial add-on for T3 Code.
+
+  npx dither-code            set it up, or update what is there
+  npx dither-code browser    only your browser
+  npx dither-code desktop    only the T3 Code desktop app (macOS and Windows, experimental)
+  npx dither-code check      say what a run would do; changes nothing
+  npx dither-code remove     undo everything
+  npx dither-code app <path> a T3 Code desktop app in an unusual place
+  npx dither-code version    the newest version, and yours
+
+More: https://github.com/alextyhwang/dither-code`;
 
 /** Returns the exit code: 0 fine, 1 refused, 2 `check` found something to do, 130 stopped. */
 export async function setup(args, {
@@ -28,16 +41,17 @@ export async function setup(args, {
 
   /** What needs doing by hand, for one browser. */
   const steps = (browser, folder, copied, mark = "") => {
-    const tick = (what) => (copied === what ? paint.green("  ✓ copied") : "");
+    const tick = (what) => (copied === what ? paint.green(" ✓") : "");
     const pick = platform === "darwin" ? "Click Load unpacked, press Cmd+Shift+G, paste, Return, Select" : "Click Load unpacked, paste this folder, Select Folder";
     return [
       "", `  ${paint.bold("dither-code is ready.")} ${browser.name} lets only you add an extension, so do this once:`, "",
-      `  ${paint.blue("1")}  Paste this in a new tab and press Enter`, `     ${paint.bold(browser.page)}${tick("page")}`,
+      `  ${paint.blue("1")}  Paste this in a new tab and press Enter`, `     ${paint.bold(browser.page)}`,
       `  ${paint.blue("2")}  Turn on Developer mode`,
-      `  ${paint.blue("3")}  ${pick}`, `     ${paint.bold(folder)}${tick("folder")}`, "",
+      `  ${paint.blue("3")}  ${pick}`, `     ${paint.bold(folder)}`,
+      ...(browser.snap ? [`     ${browser.name} is a Snap, which cannot open hidden folders. If it does not show up, copy it:`, `     cp -r "${folder}" ~/dither-code   (again after each update)`] : []), "",
       ...(mark ? [
         `  ${mark}  ${browser.profiles ? `Waiting for dither-code in ${browser.name}` : "Press d when dither-code is in the list"}`,
-        paint.dim(`  Enter copies the folder · a copies the address${browser.profiles ? "" : " · d done"} · q leaves it for later`),
+        `  ${paint.dim("Enter copies the folder")}${tick("folder")}${paint.dim(" · a copies the address")}${tick("page")}${paint.dim(" · d done · q later")}`,
       ] : []),
     ];
   };
@@ -69,7 +83,7 @@ export async function setup(args, {
     const started = now();
     let copied = await copy(picked.page, system) ? "page" : "";
     if (!await open(picked)) log(`  Open ${picked.name} yourself.`);
-    const copyAs = (what, text) => async () => { if (await copy(text, system)) copied = what; };
+    const copyAs = (what, text) => async () => { if (await copy(text, system)) copied = what; else log(`  Your clipboard is not available here. Copy this by hand:\n  ${text}`); };
     const how = await ui.waitFor((mark) => steps(picked, folder, copied, mark), {
       until: async () => (await ran(picked, id)) > started,
       actions: { return: copyAs("folder", folder), enter: copyAs("folder", folder), a: copyAs("page", picked.page), d: () => "seen" },
@@ -94,14 +108,22 @@ export async function setup(args, {
     const { version } = JSON.parse(extension.get("manifest.json").toString("utf8"));
     if (installed) log(`Browser: dither-code ${installed.version}${installed.version === version ? "" : `, and ${version} is out`}. ${extensionFolder(data)}`);
     const stale = installed && installed.version !== version;
-    if (!hasDesktop) return installed && !stale ? 0 : 2;
+    if (!hasDesktop) { if (!installed) log(`dither-code is not in a browser here. ${version} is ready: run npx dither-code.`); return installed && !stale ? 0 : 2; }
     // Only in the browser, on a computer without the desktop app: nothing is missing.
     if (installed && !(await findApps({ platform, places: places ?? appPlaces(system) })).length) return stale ? 2 : 0;
+    if (!installed && !(await findApps({ platform, places: places ?? appPlaces(system) })).length) { log(`dither-code is not in a browser here, and there is no T3 Code desktop app. ${version} is ready: run npx dither-code.`); return 2; }
     const code = await runDesktop(["check"]);
     return code || (stale ? 2 : 0);
   }
 
   try {
+    const asked = (args[0] ?? "").replace(/^-+/, "");
+    if (["help", "h", "?"].includes(asked)) { log(HELP); return 0; }
+    if (["version", "v"].includes(asked)) {
+      const installed = await readInstalled(data).catch(() => null);
+      log(`${JSON.parse(extension.get("manifest.json").toString("utf8")).version}${installed ? ` (yours, in the browser: ${installed.version})` : ""}`);
+      return 0;
+    }
     if (Number(nodeVersion.split(".")[0]) < 20) refuse(`dither-code needs Node 20 or newer. This is Node ${nodeVersion}. Get a newer one from https://nodejs.org.`);
     if (isRoot) refuse("Run this without sudo, as the person who uses T3 Code.");
     const [first, ...rest] = args.map((word) => word.replace(/^--(?=[a-z]+$)/, ""));
@@ -111,7 +133,7 @@ export async function setup(args, {
     if (first === "browser") return await runBrowser();
     if (first === "check") return await check();
     if (first === "remove") return await remove();
-    if (first) refuse(`Unknown word "${args[0]}". Use desktop, browser, check, remove or app <path>, or nothing.`);
+    if (first) refuse(`Unknown word "${args[0]}". Use desktop, browser, check, remove or app <path>, or nothing. npx dither-code help says more.`);
 
     // A later run: bring what is there up to date, with no question.
     const installed = await readInstalled(data);
@@ -120,19 +142,19 @@ export async function setup(args, {
       const codes = [];
       if (inDesktop) codes.push(await runDesktop([]));
       if (installed) codes.push(await runBrowser({ update: true }));
-      log(paint.dim(installed ? `\n${inDesktop ? "" : "For the desktop app too: npx dither-code desktop\n"}To load it in a browser: npx dither-code browser` : "\nFor your browser too: npx dither-code browser"));
+      log(paint.dim(installed ? `\n${inDesktop || !hasDesktop ? "" : "  For the desktop app too: npx dither-code desktop\n"}  To load it in a browser: npx dither-code browser` : "\n  For your browser too: npx dither-code browser"));
       return Math.max(...codes);
     }
-    if (!terminal) return hasDesktop ? await runDesktop([]) : await runBrowser();
-
     // Both looks run while the menu is not up yet; together they take a few milliseconds.
     const [apps, browsers] = await Promise.all([hasDesktop ? findApps({ platform, places: places ?? appPlaces(system) }).catch(() => []) : [], find(system)]);
     if (!hasDesktop) return await runBrowser();
+    // Nobody to ask: the desktop app, or the browser where there is no such app.
+    if (!terminal) return apps.length || !browsers.length ? await runDesktop([]) : await runBrowser();
     const where = await ui.choose("Where do you use T3 Code?", [
       { value: ["desktop"], label: "Desktop app", note: apps.length ? apps.map(({ name }) => name).join(", ") : "not found on this computer" },
       { value: ["browser"], label: "Browser", note: browsers.length ? `${browsers[0].name}${browsers[0].isDefault ? ", your default" : ""}` : "needs a Chromium browser" },
       { value: ["desktop", "browser"], label: "Both", note: "" },
-    ], { start: apps.length ? 0 : 1 });
+    ], { start: apps.length ? 0 : 1, intro: "Usage graphs, bots with faces and a dithered glow. Unofficial." });
     let code = 0;
     if (where.includes("browser")) code = await runBrowser();
     if (where.includes("desktop")) code = Math.max(code, await runDesktop([]));
