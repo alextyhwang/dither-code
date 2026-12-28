@@ -6,16 +6,19 @@
 dither-code (formerly t3+) is an unofficial companion for [T3 Code](https://t3.codes), created and
 maintained by [Alex Wang](https://github.com/alextyhwang). It adds a pixel-art glow, usage
 widgets, bot threads, sidebar profiles, a screenshot mode and a browser preview while leaving
-T3's own data untouched. It is not a fork: it is a browser extension, plus an experimental custom
+T3's own data untouched. It ships as a browser extension and an experimental custom
 frontend for the desktop app.
-
-This is the canonical repository for dither-code. Forks and improvements are welcome for noncommercial
-use. Please keep the `Required Notice` from [LICENSE](LICENSE) in every shared copy.
 
 ![T3 Code turns into T3 Code with dither-code: usage graphs, predicted resets, bot threads and themes](docs/images/demo.gif)
 
 <sub>The names and usage numbers in these pictures are made up. dither-code is not made by or affiliated
 with the T3 Code team.</sub>
+
+## Launch preview
+
+![dither-code launch video showing animated themes, widgets and activity](docs/images/dither-code-launch.gif)
+
+The launch preview shows the theme switching, activity states, widgets and readable usage bars.
 
 ## What it adds
 
