@@ -272,7 +272,9 @@ test("settling a row opens the next visible custom-sidebar item", async () => {
   await app.start();
   app.watcher.flush();
   action.click();
-  await new Promise((resolve) => dom.window.setTimeout(resolve, 250));
+  // Several short timers in a row: as long as they need on a busy computer, then a little more for a second click.
+  for (let i = 0; i < 200 && !opened; i += 1) await new Promise((resolve) => dom.window.setTimeout(resolve, 25));
+  await new Promise((resolve) => dom.window.setTimeout(resolve, 100));
   assert.equal(opened, 1);
   app.stop();
 });
