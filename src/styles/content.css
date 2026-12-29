@@ -487,6 +487,71 @@ html[data-t3plus-glass] :is([data-chat-composer-surface="true"], [data-t3plus-su
   position: relative;
 }
 
+/* Child threads launched by a bot keep T3's native row and actions, with a
+   small visual indent that makes the parent relationship clear. */
+li[data-t3plus-bot-child] {
+  position: relative;
+}
+
+li[data-t3plus-bot-child] > [data-sidebar-row] {
+  margin-left: 1rem;
+  width: calc(100% - 1rem);
+}
+
+li[data-t3plus-bot-child]::before {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.625rem;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted-foreground) 28%, transparent);
+  content: "";
+}
+
+li[data-t3plus-bot-child-collapsed] {
+  display: none !important;
+}
+
+.t3plus-bot-toggle {
+  position: absolute;
+  z-index: 21;
+  top: 50%;
+  right: 2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  transform: translateY(-50%);
+  border-radius: 0.25rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 0.875rem;
+  line-height: 1.1rem;
+  text-align: center;
+  user-select: none;
+}
+
+.t3plus-bot-toggle::before {
+  display: block;
+  content: "⌄";
+  transition: transform 140ms ease;
+}
+
+.t3plus-bot-toggle[aria-expanded="false"]::before {
+  transform: rotate(-90deg);
+}
+
+.t3plus-bot-toggle:hover,
+.t3plus-bot-toggle:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t3plus-bot-toggle::before {
+    transition: none;
+  }
+}
+
 /* Two lines on every bot row: T3's fixed card height is released so a bot
    with a branch line is exactly as tall as one without. */
 [data-t3plus-bot-body] {

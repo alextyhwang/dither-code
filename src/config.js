@@ -176,6 +176,14 @@ export const T3PLUS = Object.freeze({
   botTitleAttr: "data-t3plus-bot-title",
   /** On a bot row: T3's state classes on its title as words (bots.js botTitleTone), for the shown name's weight and color. */
   botToneAttr: "data-t3plus-bot-tone",
+  /** On a bot row and its wrapper when it owns nested child threads. */
+  botChildAttr: "data-t3plus-bot-child",
+  /** The bot thread key that owns a nested child row. */
+  botChildParentAttr: "data-t3plus-bot-child-of",
+  /** Present on a child row while its bot parent is collapsed. */
+  botChildCollapsedAttr: "data-t3plus-bot-child-collapsed",
+  /** The owned expand/collapse control on a bot row. */
+  botToggleAttr: "data-t3plus-bot-toggle",
   /** On a bot row's second line (T3's title line), set by bots.js; the Assistant group mounts its summary there. */
   botTitleLineAttr: "data-t3plus-bot-title-line",
   /** On the open bot thread's breadcrumb heading, and on a bot's thread hover card title. */

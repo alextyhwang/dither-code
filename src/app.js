@@ -4,6 +4,7 @@ import {
   classifyBotsWithFallback,
   clearBotDecoration,
   decorateBotRows,
+  syncBotChildRows,
   normalizeBotPrefs,
   parseBotTitle,
   resolveBotPresentation,
@@ -126,6 +127,8 @@ export function createT3Plus(deps) {
   // While the pointer is over the sidebar, routines keep their places: one that
   // was read or re-sorted moves once the pointer leaves, never under a click.
   let sidebarHeld = false;
+  /** Bot child rows stay expanded by default; this view state is local to the tab. */
+  const collapsedBotChildren = new Set();
   let objectUrl = null;
   let objectUrlFor = null;
   let warnedOrphans = false;
@@ -425,6 +428,7 @@ export function createT3Plus(deps) {
       decorateBotRows(doc, scan, shown, state.botPrefs, (key) => botSummaryText(state.botFeed, key, bots.find((bot) => bot.key === key)), {
         ownedSecondLine: new Set(plan ? [plan.header.key] : []),
       });
+      syncBotChildRows(doc, scan, shown, collapsedBotChildren, () => watcher.schedule());
       rememberBots(bots);
     } else {
       clearBotDecoration(inner);

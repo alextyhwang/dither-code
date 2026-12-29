@@ -19,6 +19,7 @@ import {
   parseRowStatus,
   botMood,
   resolveBotPresentation,
+  syncBotChildRows,
 } from "../src/bots.js";
 import { BOT_COLORS, BOT_SHAPES, BOT_SKINS, DEFAULT_BOT_MARKER, DITHER_STYLES, LEGACY_BOT_MARKER, STORAGE_KEYS, T3PLUS } from "../src/config.js";
 import { BOT_FEED_ENDPOINT } from "../src/hosts.js";
@@ -84,6 +85,34 @@ test("classifyBots: top-level rows only, with a child count from data-sidebar-pa
   assert.equal(bots[0].childCount, 3);
   assert.equal(bots[0].status, "working");
   assert.equal(bots[0].titleLabel, "Orchestrator");
+});
+
+test("bot child rows are indented and can be folded from the parent row", () => {
+  const html = sidebarHtml().replace(
+    "</ul>",
+    `${threadRowHtml({ key: "env1:c1", title: "Video 1", parent: "env1:bot1" })}
+     ${threadRowHtml({ key: "env1:c2", title: "Video 2", parent: "env1:bot1" })}</ul>`,
+  );
+  const dom = createDom("/", html);
+  const inner = findSidebarInner(dom.window.document);
+  const scan = scanSidebar(inner);
+  const bots = classifyBots(scan, DEFAULT_BOT_MARKER);
+  const collapsed = new Set();
+  let toggled = null;
+  syncBotChildRows(dom.window.document, scan, bots, collapsed, (key) => { toggled = key; });
+  const parent = dom.window.document.querySelector('[data-sidebar-row="env1:bot1"]');
+  const children = [...dom.window.document.querySelectorAll('[data-thread-item="env1:c1"], [data-thread-item="env1:c2"]')];
+  const toggle = parent.querySelector(`[${T3PLUS.botToggleAttr}]`);
+  assert.equal(parent.getAttribute(T3PLUS.botChildAttr), "2");
+  assert.equal(children.every((li) => li.hasAttribute(T3PLUS.botChildAttr)), true);
+  assert.equal(children.every((li) => li.getAttribute(T3PLUS.botChildParentAttr) === "env1:bot1"), true);
+  assert.equal(toggle.getAttribute("aria-expanded"), "true");
+  toggle.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  assert.equal(toggled, "env1:bot1");
+  assert.equal(collapsed.has("env1:bot1"), true);
+  syncBotChildRows(dom.window.document, scan, bots, collapsed);
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(children.every((li) => li.hasAttribute(T3PLUS.botChildCollapsedAttr)), true);
 });
 
 test("a custom marker that matches nothing falls back to the built-in marker, for the sidebar and for one title", () => {

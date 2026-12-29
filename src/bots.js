@@ -380,6 +380,64 @@ export function decorateBotRows(doc, scan, bots, prefsByKey, previewFor = () => 
   }
 }
 
+/**
+ * Marks T3's existing child rows beneath bot rows and adds a local fold control.
+ * Rows stay in T3's DOM and keep their native click and context-menu behavior.
+ */
+export function syncBotChildRows(doc, scan, bots, collapsed = new Set(), onToggle = () => {}) {
+  const botKeys = new Set(bots.map((bot) => bot.key));
+  const botRows = new Set(bots.map((bot) => bot.thread.row));
+  const children = new Map();
+  for (const thread of scan.threads) {
+    if (!botKeys.has(thread.parent)) continue;
+    children.set(thread.parent, [...(children.get(thread.parent) ?? []), thread]);
+    syncAttr(thread.li, T3PLUS.botChildAttr, "");
+    syncAttr(thread.li, T3PLUS.botChildParentAttr, thread.parent);
+  }
+  for (const bot of bots) {
+    const row = bot.thread.row;
+    const list = children.get(bot.key) ?? [];
+    let toggle = row.querySelector(`[${T3PLUS.botToggleAttr}]`);
+    syncAttr(row, T3PLUS.botChildAttr, list.length ? String(list.length) : null);
+    if (!list.length) {
+      toggle?.remove();
+      continue;
+    }
+    if (!toggle) {
+      toggle = doc.createElement("span");
+      toggle.className = "t3plus-bot-toggle";
+      toggle.setAttribute(T3PLUS.botToggleAttr, "");
+      toggle.setAttribute("role", "button");
+      toggle.setAttribute("tabindex", "0");
+      const activate = (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const nextCollapsed = !collapsed.has(bot.key);
+        if (nextCollapsed) collapsed.add(bot.key);
+        else collapsed.delete(bot.key);
+        onToggle(bot.key, nextCollapsed);
+      };
+      toggle.addEventListener("click", activate);
+      toggle.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") activate(event);
+      });
+      row.append(toggle);
+    }
+    const isCollapsed = collapsed.has(bot.key);
+    syncAttr(toggle, "aria-expanded", isCollapsed ? "false" : "true");
+    syncAttr(toggle, "aria-label", `${isCollapsed ? "Show" : "Hide"} ${list.length} child thread${list.length === 1 ? "" : "s"}`);
+    for (const child of list) syncAttr(child.li, T3PLUS.botChildCollapsedAttr, isCollapsed && !child.current ? "" : null);
+  }
+  for (const li of doc.querySelectorAll(`[${T3PLUS.botChildAttr}]`)) {
+    if (botRows.has(li)) continue;
+    if (li.hasAttribute(T3PLUS.botAttr)) continue;
+    if (li.getAttribute(T3PLUS.botChildParentAttr) && botKeys.has(li.getAttribute(T3PLUS.botChildParentAttr))) continue;
+    li.removeAttribute(T3PLUS.botChildAttr);
+    li.removeAttribute(T3PLUS.botChildParentAttr);
+    li.removeAttribute(T3PLUS.botChildCollapsedAttr);
+  }
+}
+
 function undecorateBotRow(row) {
   row.removeAttribute(T3PLUS.botAttr);
   row.removeAttribute(T3PLUS.botToneAttr);
@@ -393,6 +451,11 @@ function undecorateBotRow(row) {
 /** Removes every bot decoration under `root`: rows, dither-code's owned elements, the breadcrumb and hover cards. */
 export function clearBotDecoration(root) {
   for (const row of root.querySelectorAll(`[${T3PLUS.botAttr}]`)) undecorateBotRow(row);
+  for (const li of root.querySelectorAll(`[${T3PLUS.botChildAttr}]`)) {
+    li.removeAttribute(T3PLUS.botChildAttr);
+    li.removeAttribute(T3PLUS.botChildParentAttr);
+    li.removeAttribute(T3PLUS.botChildCollapsedAttr);
+  }
   for (const el of root.querySelectorAll(`[${T3PLUS.ownedAttr}]`)) el.remove();
   for (const el of root.querySelectorAll(`[${T3PLUS.botBreadcrumbAttr}]`)) undecorateBreadcrumb(el);
   for (const el of root.querySelectorAll(`[${HOVER_RAW_ATTR}]`)) {
