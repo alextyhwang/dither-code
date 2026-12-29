@@ -3,8 +3,9 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { STORAGE_KEYS } from "../src/config.js";
 import { createPageUsage, mergeReading, feedOf } from "../src/pageUsage.js";
-import { RESET_KINDS, RESET_SIGNAL_URLS, createResetSignal, expectedSignal, fetchResetSignal, hasLanded, readAnswer, trackReset } from "../src/resetSignal.js";
-import { createApp, createDom, createFakeChromeStorage, settle } from "./helpers.js";
+import { createHomeFeed } from "../src/homeData.js";
+import { RESET_KINDS, RESET_SIGNAL_URLS, applyResetSignals, createResetSignal, expectedSignal, fetchResetSignal, hasLanded, readAnswer, trackReset } from "../src/resetSignal.js";
+import { createApp, createDom, createFakeChromeStorage, createFakeRemote, settle } from "./helpers.js";
 
 const HOUR = 3600000;
 const AT = Date.parse("2026-12-29T00:00:00Z");
@@ -111,6 +112,34 @@ test("the usage record keeps the reset beside the limits, and drops it when they
   assert.equal(feedOf(mergeReading(after, { resets: { claude: yes() } }, AT + 2 * HOUR), AT + 2 * HOUR).claudeReset, null);
 });
 
+test("a configured home feed keeps tracker state separate from its published cache and reapplies it", async () => {
+  const storage = createFakeChromeStorage();
+  const now = Date.now();
+  const source = {
+    version: 1,
+    generatedAt: iso(now),
+    projects: [], activity: {}, spend: {},
+    limits: { codex: { checkedAt: iso(now), accounts: [{ id: "codex-1", label: "Work", plan: "ChatGPT Plus", windows: [{ label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: 70, resetsAt: iso(now + 60 * HOUR) }] }] }, claude: [] },
+  };
+  const remote = createFakeRemote(source);
+  const home = createHomeFeed({ area: storage.area, fetchRemote: remote });
+  await home.load();
+  const due = now + 5 * HOUR;
+  const result = await home.record([{ resets: { codex: yes({ ...reset("2136595292728484104", due), source: "codex-resets.com" }) } }]);
+  assert.equal(result.codexReset.at, due);
+  assert.equal(JSON.parse(storage.area.data.get(STORAGE_KEYS.homeFeedCache).text).codexReset, undefined, "the published feed cache stays untouched");
+  assert.equal(storage.area.data.get(STORAGE_KEYS.resetSignal).states.codex.reset.id, "2136595292728484104");
+  const reloaded = await createHomeFeed({ area: storage.area, fetchRemote: remote }).readCache();
+  assert.equal(reloaded.codexReset.at, due, "a new tab reapplies the local tracker state");
+});
+
+test("a configured feed's own reset is not erased by an unrelated retired tracker state", () => {
+  const feed = { codex: { accounts: [] }, claude: [], codexReset: { at: AT, predictedAt: AT + HOUR, url: POSTS.codex, source: "feed" }, claudeReset: null };
+  const stored = { states: { codex: { reset: { id: "old", at: AT - 10 * HOUR, url: POSTS.claude, source: "tracker" }, before: null, landed: null } } };
+  const result = applyResetSignals(feed, stored, null, AT);
+  assert.equal(result.feed.codexReset.url, POSTS.codex);
+});
+
 const HERO = `<main><div data-workspace-area="conversation"><div></div></div><div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col">
   <div class="chat-composer-lane"><div data-chat-composer-stack="true"><div class="absolute bottom-full"><h1>What should we build?</h1></div>
   <div data-chat-composer-surface="true"><div data-chat-composer-body="true"><div data-testid="composer-editor"></div></div></div></div></div></div></main>`;
@@ -130,5 +159,37 @@ for (const on of [true, false]) test(`app: with the switch ${on ? "on, the new-t
     for (let i = 0; i < 6; i += 1) { app.watcher.flush(); await settle(); }
     assert.deepEqual(sent.map((m) => m.kind), on ? ["claude"] : [], "Claude only: there is no Codex pool here");
     assert.equal(doc.querySelectorAll(".t3plus-w-claude .t3plus-w-guess-line").length, on ? 1 : 0);
+  } finally { app.stop(); dom.window.close(); }
+});
+
+test("app: a configured home feed asks for and draws public predicted resets", async () => {
+  const dom = createDom("/draft/abc", HERO);
+  const storage = createFakeChromeStorage();
+  const now = Date.now();
+  const due = now + 5 * HOUR;
+  const source = {
+    version: 1,
+    generatedAt: iso(now),
+    projects: [],
+    activity: {},
+    spend: {},
+    limits: {
+      codex: { checkedAt: iso(now), accounts: [{ id: "codex-1", label: "Work", plan: "ChatGPT Plus", windows: [{ label: "Weekly", kind: "weekly", durationMins: 10080, usedPercent: 70, resetsAt: iso(now + 60 * HOUR) }] }] },
+      claude: [],
+    },
+  };
+  const remote = createFakeRemote(source);
+  const sent = [];
+  const runtime = { sendMessage: async (message) => { sent.push(message); return yes({ ...reset("2136595292728484104", due), source: "codex-resets.com" }); } };
+  const { app } = createApp(dom, storage, {
+    remote,
+    homeFeed: createHomeFeed({ area: storage.area, fetchRemote: remote }),
+    resetSignal: createResetSignal({ area: storage.area, runtime }),
+  });
+  try {
+    await app.start();
+    for (let i = 0; i < 6; i += 1) { app.watcher.flush(); await settle(); }
+    assert.deepEqual(sent.map((m) => m.kind), ["codex"]);
+    assert.equal(dom.window.document.querySelectorAll(".t3plus-w-codex .t3plus-w-guess-line").length, 1);
   } finally { app.stop(); dom.window.close(); }
 });

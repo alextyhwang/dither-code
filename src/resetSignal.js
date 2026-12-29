@@ -114,6 +114,73 @@ export function expectedSignal(state) {
   return { at: new Date(reset.at).toISOString(), predictedAt: new Date(reset.at + DELAY).toISOString(), url: reset.url, source: reset.source };
 }
 
+const signalState = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
+const signalId = (value) => typeof value === "string" && value.length <= 64 ? value : null;
+const signalTime = (value) => typeof value === "number" && Number.isFinite(value) ? value : null;
+
+const cleanStoredState = (value) => {
+  const state = signalState(value);
+  if (!state) return null;
+  const raw = signalState(state.reset);
+  const reset = raw && signalId(raw.id) && signalTime(raw.at) !== null && /^https:\/\/x\.com\/\w{1,15}\/status\/\d{5,25}$/.test(raw.url) && typeof raw.source === "string" && raw.source.length <= 40
+    ? { id: raw.id, at: raw.at, url: raw.url, source: raw.source }
+    : null;
+  const before = signalState(state.before)
+    ? Object.fromEntries(Object.entries(state.before).flatMap(([id, value]) => signalId(id) && signalTime(value) !== null ? [[id, value]] : []))
+    : null;
+  const landed = state.landed === null || state.landed === undefined ? null : signalId(state.landed);
+  if (raw && !reset) return null;
+  if (state.landed !== null && state.landed !== undefined && !landed) return null;
+  return { reset, before, landed };
+};
+
+/** The two tracker states stored alongside the shared request timestamp. */
+export function readSignalStates(value) {
+  const states = signalState(value?.states);
+  return Object.fromEntries(RESET_KINDS.flatMap((kind) => {
+    const state = cleanStoredState(states?.[kind]);
+    return state ? [[kind, state]] : [];
+  }));
+}
+
+const accountsFor = (feed, kind) => kind === "codex" ? feed?.codex?.accounts : feed?.claude;
+const stateJson = (value) => JSON.stringify(value ?? null);
+const parsedSignal = (value) => value && {
+  ...value,
+  at: Date.parse(value.at),
+  predictedAt: Date.parse(value.predictedAt),
+};
+
+/**
+ * Applies tracker state to a parsed home feed. The state is kept separately
+ * from a configured feed because that feed is a read-only published file.
+ * Passing answers records fresh tracker responses. Passing no answers still
+ * advances an existing announcement against the latest account reset times,
+ * so a reset that landed is removed on the next feed poll.
+ */
+export function applyResetSignals(feed, stored, answers = null, now = Date.now()) {
+  if (!feed) return { feed, states: readSignalStates(stored), changed: false };
+  const previous = readSignalStates(stored);
+  const nextStates = { ...previous };
+  const nextFeed = { ...feed };
+  let changed = false;
+  for (const kind of RESET_KINDS) {
+    const hasAnswer = Boolean(answers && Object.hasOwn(answers, kind));
+    const oldState = previous[kind] ?? null;
+    if (!oldState && !(hasAnswer && answers[kind]?.ok && answers[kind]?.reset)) continue;
+    const next = trackReset(oldState, hasAnswer ? answers[kind] : null, weeklyEnds(accountsFor(feed, kind) ?? []), now);
+    if (stateJson(next) !== stateJson(oldState)) changed = true;
+    nextStates[kind] = next;
+    const signal = expectedSignal(next);
+    const existing = feed[`${kind}Reset`];
+    // A configured feed may announce its own reset. Keep it when a local
+    // tracker state has already landed or expired, unless it is the same post
+    // that the local state just retired.
+    nextFeed[`${kind}Reset`] = parsedSignal(signal) || (existing && (!next.reset || existing.url !== next.reset.url) ? existing : null);
+  }
+  return { feed: nextFeed, states: nextStates, changed };
+}
+
 /**
  * Asks through the background worker, once per RESET_SIGNAL_MIN_GAP for all
  * tabs together, also after a failure.
@@ -129,7 +196,8 @@ export function createResetSignal({ area, runtime, now = () => Date.now() }) {
       try {
         const askedAt = (await area.get(key))?.[key]?.askedAt ?? 0;
         if (now() - askedAt >= 0 && now() - askedAt < RESET_SIGNAL_MIN_GAP) return null;
-        await area.set({ [key]: { askedAt: now() } });
+        const current = (await area.get(key))?.[key];
+        await area.set({ [key]: { ...(current && typeof current === "object" ? current : {}), askedAt: now() } });
         const answers = await Promise.all(kinds.map(async (kind) => {
           const answer = await Promise.resolve(runtime.sendMessage({ type: RESET_SIGNAL_MESSAGE, kind })).catch(() => null);
           return [kind, answer?.ok ? answer : { ok: false }];

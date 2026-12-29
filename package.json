@@ -1,6 +1,6 @@
 {
   "name": "dither-code",
-  "version": "0.33.0",
+  "version": "0.33.1",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "dither-code: a Chrome extension that adds a glow, glass composer, usage widgets, bots, profiles and a screenshot mode to the T3 Code web app",

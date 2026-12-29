@@ -757,9 +757,17 @@ export function createT3Plus(deps) {
     if (!homeLoading && (!state.homeFeed || nowMs() - lastHomeFetch > HOME_FEED_POLL_MS) && homeFeedWanted()) refreshHomeFeed();
   }
   /** Announced resets for the pools on screen (resetSignal.js). A server's feed brings its own. */
+  const resetPoolKinds = () => ["codex", "claude"].filter((kind) => {
+    const feed = state.homeFeed;
+    if (!feed) return false;
+    if (feed.readAt?.[kind]) return true; // pageUsage.js
+    return kind === "codex"
+      ? Boolean(feed.codex?.accounts?.some((account) => account.windows?.some((window) => window.kind === "weekly")))
+      : Boolean(feed.claude?.some((account) => account.windows?.some((window) => window.kind === "weekly")));
+  });
   async function askResets() {
-    if (!deps.resetSignal || !deps.homeFeed.record || !state.settings.usagePage.predictedResets) return;
-    const answers = await deps.resetSignal.ask(["codex", "claude"].filter((kind) => state.homeFeed?.readAt?.[kind]));
+    if (!deps.resetSignal || typeof deps.homeFeed?.record !== "function" || !state.settings.usagePage.predictedResets) return;
+    const answers = await deps.resetSignal.ask(resetPoolKinds());
     if (!answers) return;
     state.homeFeed = (await deps.homeFeed.record([{ resets: answers }])) ?? state.homeFeed;
     watcher.schedule();

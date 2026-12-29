@@ -2,6 +2,10 @@
 
 Short history of dither-code releases (called t3+ before 0.32.0). Details and the roadmap live in README.md.
 
+## 0.33.1 (2026-12-29)
+
+- **Predicted resets work with configured home feeds.** Public Codex and Claude tracker state is kept in extension storage and overlaid on the read-only feed, so the graph can show the predicted reset without modifying the published file.
+
 ## 0.33.0 (2026-12-28)
 
 - **Ready-made themes.** Settings now starts with five: Glow, Coral, Wave, Sunset and Planet. One click
