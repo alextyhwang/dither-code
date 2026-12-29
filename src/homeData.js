@@ -3,6 +3,7 @@ import { HOME_FEED_ENDPOINT } from "./hosts.js";
 import { profileIncludesProject } from "./sidebar.js";
 import { parseWeather } from "./weather.js";
 import { parseStatus } from "./homeStatus.js";
+import { applyResetSignals } from "./resetSignal.js";
 
 // t3plus-home.json (server/publish_home.py) -> what the home widgets show.
 // Pure functions, no DOM, so every number on the home page is unit-tested.
@@ -508,13 +509,27 @@ export function providerKind(label) {
 /** Loads the feed through the background worker; falls back to the cached copy. */
 export function createHomeFeed({ area, fetchRemote, endpoint = HOME_FEED_ENDPOINT }) {
   const key = STORAGE_KEYS.homeFeedCache;
+  const resetKey = STORAGE_KEYS.resetSignal;
   // The text last read from or written to the cache: an unchanged poll is not written again.
   let cachedText = null;
+  let cachedFeed = null;
+
+  async function withResetSignals(feed, answers = null) {
+    if (!feed) return null;
+    const stored = (await area.get(resetKey))?.[resetKey] ?? null;
+    const result = applyResetSignals(feed, stored, answers);
+    if (result.changed) {
+      await area.set({ [resetKey]: { ...(stored && typeof stored === "object" ? stored : {}), states: result.states } });
+    }
+    cachedFeed = result.feed;
+    return result.feed;
+  }
+
   async function readCache() {
     const value = (await area.get(key))?.[key];
     if (typeof value?.text !== "string") return null;
     cachedText = value.text;
-    return parseHomeFeedText(value.text);
+    return withResetSignals(parseHomeFeedText(value.text));
   }
   return {
     endpoint,
@@ -532,9 +547,19 @@ export function createHomeFeed({ area, fetchRemote, endpoint = HOME_FEED_ENDPOIN
           await area.set({ [key]: { text: response.text } });
           cachedText = response.text;
         }
-        return parsed;
+        return withResetSignals(parsed);
       }
       return readCache();
+    },
+    /** Stores tracker state separately from the published feed, then overlays it. */
+    async record(readings) {
+      const answers = {};
+      for (const reading of [].concat(readings ?? [])) {
+        if (!reading?.resets || typeof reading.resets !== "object") continue;
+        Object.assign(answers, reading.resets);
+      }
+      if (!Object.keys(answers).length) return withResetSignals(cachedFeed);
+      return withResetSignals(cachedFeed ?? await readCache(), answers);
     },
   };
 }
