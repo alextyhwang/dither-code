@@ -102,6 +102,30 @@ export function scanSidebar(inner) {
 }
 
 /**
+ * "Settle" and "Settle thread" in each of T3's languages (apps/web/src/i18n/translations, 2026-12-30).
+ * Whole labels only: "Un-settle" and a chat button such as "Settle the invoice" are something else.
+ */
+const SETTLE_LABELS = new Set([
+  "Settle", "Settle thread",
+  "Erledigen", "Thread erledigen",
+  "Resolver", "Resolver hilo",
+  "Clore", "Clore le fil",
+  "対応済みにする", "スレッドを対応済みにする",
+  "정리", "스레드 정리",
+  "Dokończ", "Dokończ wątek",
+  "Concluir", "Concluir thread",
+  "Разобрать", "Разобрать тред",
+  "Markera som klar", "Markera tråden som klar",
+  "搞定", "收尾",
+]);
+
+/** How many threads a T3 button with this label settles: 1, N for a selection's "Settle (N)", 0 for any other button. */
+export function settleActionCount(label) {
+  const [, name, count] = /^(.*?)(?:\s*[(（](\d+)[)）])?$/.exec(String(label ?? "").replace(/\s+/g, " ").trim()) ?? [];
+  return SETTLE_LABELS.has(name) ? Number(count ?? 1) : 0;
+}
+
+/**
  * The selectable rows in the sidebar as the user sees them.
  *
  * T3 keeps its rows in native DOM order while dither-code uses flex `order` for the Assistant,

@@ -260,23 +260,132 @@ test("renderedSidebarSequence follows CSS order, skips filtered rows, and expand
   ]);
 });
 
-test("settling a row opens the next visible custom-sidebar item", async () => {
-  const { dom, doc, app } = startApp([ROWS.child2, ROWS.other], { path: "/env1/o2" });
-  const target = doc.querySelector('[data-sidebar-row="env1:x1"]');
-  let opened = 0;
-  target.addEventListener("click", () => { opened += 1; });
-  const action = doc.createElement("button");
-  action.type = "button";
-  action.textContent = "Settle";
-  doc.querySelector('[data-sidebar-row="env1:o2"]').append(action);
+// ---------- Settling moves to the next visible thread (src/app.js onSettleClick) ----------
+
+/**
+ * Three inbox rows A, B, C, reading A. `press` clicks a button with T3's label in a row, in T3's context
+ * menu ("menu") or in the chat ("chat"). `t3Opens` stands in for T3's own router, which leaves the
+ * settled thread only once the server has settled it.
+ */
+async function settleApp(run) {
+  const keys = ["env1:a", "env1:b", "env1:c", "env1:d"];
+  const { dom, doc, app } = startApp(keys.map((key) => cardRow({ key, title: key, project: "API" })), { path: "/env1/a" });
+  const win = dom.window;
+  const opened = [];
+  for (const key of keys) {
+    const row = doc.querySelector(`[data-sidebar-row="${key}"]`);
+    row.addEventListener("click", (event) => { if (event.target === row) opened.push(key); });
+  }
+  const chat = doc.body.appendChild(doc.createElement("main"));
+  const menu = doc.body.appendChild(doc.createElement("div"));
+  menu.setAttribute("role", "menu");
+  const wait = (ms) => new Promise((resolve) => win.setTimeout(resolve, ms));
   await app.start();
   app.watcher.flush();
-  action.click();
-  // Several short timers in a row: as long as they need on a busy computer, then a little more for a second click.
-  for (let i = 0; i < 200 && !opened; i += 1) await new Promise((resolve) => dom.window.setTimeout(resolve, 25));
-  await new Promise((resolve) => dom.window.setTimeout(resolve, 100));
-  assert.equal(opened, 1);
-  app.stop();
+  try {
+    await run({
+      doc, win, opened, wait,
+      row: (key) => doc.querySelector(`[data-sidebar-row="${key}"]`),
+      t3Opens: (path) => win.history.pushState({}, "", path),
+      press(where, { label = "Settle", aria = null } = {}) {
+        const button = doc.createElement("button");
+        button.textContent = label;
+        if (aria) button.setAttribute("aria-label", aria);
+        if (where === "menu") button.setAttribute("role", "menuitem");
+        // T3's own handler stops the click from also opening the row.
+        button.addEventListener("click", (event) => event.stopPropagation());
+        (where === "menu" ? menu : where === "chat" ? chat : doc.querySelector(`[data-sidebar-row="${where}"]`)).append(button);
+        button.click();
+      },
+      async settlesInto(key) {
+        for (let i = 0; i < 200 && !opened.length; i += 1) await wait(25);
+        await wait(100);
+        assert.deepEqual(opened, key ? [key] : []);
+      },
+    });
+  } finally {
+    app.stop();
+  }
+}
+
+test("settling the open thread opens the next visible custom-sidebar item once T3 leaves it", async () => {
+  for (const [where, label] of [
+    ["env1:a", { label: "", aria: "Settle thread" }],
+    ["env1:a", { label: "Settle", aria: "Settle thread" }],
+    ["menu", { label: "Settle thread" }],
+    ["menu", { label: "Settle (1)" }],
+    ["env1:a", { label: "", aria: "Thread erledigen" }],
+    ["menu", { label: "搞定（1）" }],
+  ]) {
+    await settleApp(async ({ press, t3Opens, settlesInto, opened, wait }) => {
+      press(where, label);
+      await wait(250); // a slow server: nothing moves before T3 does
+      assert.deepEqual(opened, []);
+      t3Opens("/env1/c"); // T3's next thread, in its own order
+      await settlesInto("env1:b");
+    });
+  }
+});
+
+test("settling another thread, or pressing an unrelated button, never navigates", async () => {
+  for (const [where, label] of [
+    ["env1:b", { label: "", aria: "Settle thread" }],
+    ["menu", { label: "Settle thread" }], // T3's menu for B is outside B's row
+    ["chat", { label: "Settle the invoice" }],
+    ["env1:a", { label: "", aria: "Un-settle thread" }],
+  ]) {
+    await settleApp(async ({ press, opened, wait }) => {
+      press(where, label);
+      await wait(400);
+      assert.deepEqual(opened, [], `${where}: ${label.aria ?? label.label}`);
+    });
+  }
+  // An unrelated button does not take over a later move either.
+  await settleApp(async ({ press, t3Opens, opened, wait }) => {
+    press("chat", { label: "Settle the invoice" });
+    t3Opens("/env1/c");
+    await wait(200);
+    assert.deepEqual(opened, []);
+  });
+});
+
+test("a settle that fails stays on the thread, and does not take over where the user goes next", async () => {
+  await settleApp(async ({ press, t3Opens, opened, row, wait }) => {
+    press("env1:a", { aria: "Settle thread" });
+    await wait(400);
+    assert.deepEqual(opened, [], "T3 never left the thread");
+    row("env1:d").click();
+    t3Opens("/env1/d");
+    await wait(200);
+    assert.deepEqual(opened, ["env1:d"], "the user's own click wins");
+  });
+  for (const leave of [
+    (win) => win.dispatchEvent(new win.PopStateEvent("popstate")),
+    (win) => win.document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true })),
+  ]) {
+    await settleApp(async ({ win, press, t3Opens, opened, wait }) => {
+      press("env1:a", { aria: "Settle thread" });
+      leave(win);
+      t3Opens("/env1/d");
+      await wait(200);
+      assert.deepEqual(opened, []);
+    });
+  }
+});
+
+test("settling a selection skips the other selected threads, or leaves the move to T3 when they cannot be found", async () => {
+  await settleApp(async ({ press, t3Opens, settlesInto, row }) => {
+    row("env1:b").classList.add("bg-sidebar-row-selected");
+    press("menu", { label: "Settle (2)" });
+    t3Opens("/env1/d");
+    await settlesInto("env1:c");
+  });
+  await settleApp(async ({ press, t3Opens, opened, wait }) => {
+    press("menu", { label: "Settle (2)" });
+    t3Opens("/env1/d");
+    await wait(200);
+    assert.deepEqual(opened, []);
+  });
 });
 
 test("app: the Assistant on top, then the inbox, Working, Routines, Settled; rows are ordered with CSS order, never moved", async () => {

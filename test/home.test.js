@@ -12,7 +12,7 @@ import {
   projectPool,
   tokenSeries,
 } from "../src/homeData.js";
-import { T3PLUS } from "../src/config.js";
+import { HOME_FEED_POLL_MS, T3PLUS } from "../src/config.js";
 import { createTooltip } from "../src/homeTooltip.js";
 import { createHomeView, HEAT_WEEKS } from "../src/homeWidgets.js";
 import { createApp, createDom, createFakeChromeStorage, createFakeRemote, settle } from "./helpers.js";
@@ -203,6 +203,33 @@ test("app: four compact cards mount under the hero composer (and only there) and
     app.watcher.flush();
     assert.equal(doc.getElementById(T3PLUS.homeId), null);
     assert.equal(doc.documentElement.hasAttribute(T3PLUS.homeAttr), false);
+  } finally {
+    app.stop();
+  }
+});
+
+test("app: a home feed that has never loaded is asked for once per poll, and again when the tab comes back", async () => {
+  const dom = createDom("/draft/abc", HERO);
+  const { window: win } = dom;
+  let clock = 1000;
+  Object.defineProperty(win.performance, "now", { value: () => clock });
+  let loads = 0;
+  const { app } = createApp(dom, createFakeChromeStorage(), { homeFeed: { readCache: async () => null, load: async () => { loads += 1; return null; } } });
+  const check = async () => { app.watcher.flush(); await settle(); };
+  try {
+    await app.start();
+    await check();
+    assert.equal(loads, 1, "the first load is immediate");
+    for (let i = 0; i < 10; i += 1) await check();
+    assert.equal(loads, 1, "a failure waits for the next poll");
+    clock += HOME_FEED_POLL_MS + 1;
+    await check();
+    await check();
+    assert.equal(loads, 2);
+    Object.defineProperty(win.document, "visibilityState", { value: "visible", configurable: true });
+    win.document.dispatchEvent(new win.Event("visibilitychange"));
+    await settle();
+    assert.equal(loads, 3, "returning to the tab still refreshes");
   } finally {
     app.stop();
   }

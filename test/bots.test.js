@@ -115,6 +115,29 @@ test("bot child rows are indented and can be folded from the parent row", () => 
   assert.equal(children.every((li) => li.hasAttribute(T3PLUS.botChildCollapsedAttr)), true);
 });
 
+test("a thread that leaves a folded bot shows again; its fading copy stays hidden", () => {
+  const child = (key) => threadRowHtml({ key, title: key, parent: "env1:bot1" });
+  const doc = createDom("/", sidebarHtml().replace("</ul>", `${child("env1:c1")}${child("env1:c2")}</ul>`)).window.document;
+  const sync = () => {
+    const scan = scanSidebar(findSidebarInner(doc));
+    syncBotChildRows(doc, scan, classifyBots(scan, DEFAULT_BOT_MARKER), new Set(["env1:bot1"]));
+  };
+  const marks = (li) => [T3PLUS.botChildAttr, T3PLUS.botChildParentAttr, T3PLUS.botChildCollapsedAttr].filter((name) => li.hasAttribute(name)).length;
+  const item = (key) => doc.querySelector(`[data-thread-item="${key}"]`);
+  sync();
+  assert.deepEqual([marks(item("env1:c1")), marks(item("env1:c2"))], [3, 3]);
+
+  // T3's list motion leaves an inert copy of a removed row while it fades out.
+  const fading = item("env1:c1").cloneNode(true);
+  fading.setAttribute("inert", "");
+  fading.setAttribute("aria-hidden", "true");
+  item("env1:c1").after(fading);
+  item("env1:c1").querySelector("[data-sidebar-row]").setAttribute("data-sidebar-parent", "shelf:settled");
+  sync();
+  assert.deepEqual([marks(item("env1:c1")), marks(item("env1:c2")), marks(fading)], [0, 3, 3]);
+  assert.equal(doc.querySelector('[data-sidebar-row="env1:bot1"]').getAttribute(T3PLUS.botChildAttr), "1", "the bot counts the child it kept");
+});
+
 test("a custom marker that matches nothing falls back to the built-in marker, for the sidebar and for one title", () => {
   const scan = scanSidebar(findSidebarInner(createDom("/", sidebarHtml()).window.document));
   const custom = "[[acme:bot]]";

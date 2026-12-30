@@ -85,7 +85,9 @@ original photo data. The extension builds the thumbnail and library links from
 `IMMICH` in `src/personal.js` (removed with the widget in 0.20.0). While the publisher is off, `publish_all.py` skips it;
 run on its own, it prints why to stderr and exits 1.
 
-Claude pool samples live in `<t3Home>/userdata/t3plus/limits-history.json`.
+Claude pool samples live in `<t3Home>/userdata/t3plus/limits-history.json`: one per ten
+minutes for the last 8 days, which are published, then one per day. Before the first trim
+the publisher saves the untouched samples once as `limits-history.full.json`.
 The publisher flushes a temporary file before replacing the archive and keeps a
 `.json.bak` recovery copy. If the archive is missing or unreadable, it loads the
 backup; if neither existing copy is readable, it fails without overwriting them.
