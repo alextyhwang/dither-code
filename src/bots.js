@@ -388,8 +388,10 @@ export function syncBotChildRows(doc, scan, bots, collapsed = new Set(), onToggl
   const botKeys = new Set(bots.map((bot) => bot.key));
   const botRows = new Set(bots.map((bot) => bot.thread.row));
   const children = new Map();
+  const childItems = new Set();
   for (const thread of scan.threads) {
     if (!botKeys.has(thread.parent)) continue;
+    childItems.add(thread.li);
     children.set(thread.parent, [...(children.get(thread.parent) ?? []), thread]);
     syncAttr(thread.li, T3PLUS.botChildAttr, "");
     syncAttr(thread.li, T3PLUS.botChildParentAttr, thread.parent);
@@ -431,7 +433,9 @@ export function syncBotChildRows(doc, scan, bots, collapsed = new Set(), onToggl
   for (const li of doc.querySelectorAll(`[${T3PLUS.botChildAttr}]`)) {
     if (botRows.has(li)) continue;
     if (li.hasAttribute(T3PLUS.botAttr)) continue;
-    if (li.getAttribute(T3PLUS.botChildParentAttr) && botKeys.has(li.getAttribute(T3PLUS.botChildParentAttr))) continue;
+    if (childItems.has(li)) continue;
+    // T3's fading copy of a removed row (scanSidebar skips it) would flash if a folded one were shown.
+    if (li.hasAttribute("inert") && li.getAttribute("aria-hidden") === "true") continue;
     li.removeAttribute(T3PLUS.botChildAttr);
     li.removeAttribute(T3PLUS.botChildParentAttr);
     li.removeAttribute(T3PLUS.botChildCollapsedAttr);

@@ -106,6 +106,8 @@ export const T3_SELECTORS = Object.freeze({
   /** Every keyboard-navigable sidebar row. Value: thread key, folder:<key>, shelf:<name>, draft:<id>. */
   sidebarRow: "[data-sidebar-row]",
   sidebarRowAttr: "data-sidebar-row",
+  /** A row in T3's multi-selection. T3 marks it only with this class, and the open thread's row not at all. */
+  sidebarRowSelected: "[data-sidebar-row].bg-sidebar-row-selected",
   /** Inside a thread row: the body holding its lines, the top line in that body, and the project name on the top line. */
   rowBody: `:scope > ${ROW_BODY}`,
   rowTopLine: `:scope > ${ROW_TOP_LINE}`,
@@ -448,6 +450,9 @@ export const BOT_LIMITS = Object.freeze({
 export const BOT_FEED_POLL_MS = 60 * 1000;
 /** How often the home feed is re-read while the tab is visible. */
 export const HOME_FEED_POLL_MS = 2 * 60 * 1000;
+/** After Settle: how often to look whether T3 has left the thread, and how long to keep looking. */
+export const SETTLE_CHECK_MS = 30;
+export const SETTLE_WAIT_MS = 10_000;
 
 export const CONFIG_LIMITS = Object.freeze({
   /** Largest t3plus.json accepted, in characters. */

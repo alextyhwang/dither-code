@@ -54,9 +54,8 @@ BASE = "http://127.0.0.1:3773"
 TIME_ZONE = feedconfig.TIME_ZONE
 ACTIVITY_DAYS = 26 * 7
 SPEND_DAYS = 62
-# Limit snapshots are retained for the lifetime of the local history.  Older
-# samples are compacted to one per local day below, so this does not grow at
-# the ten-minute polling rate forever.
+# Limit snapshots this recent keep one sample per ten minutes and are published.
+# Older ones are saved as one per local day (compact_history).
 HISTORY_DAYS = 8
 NO_WINDOW = 0x08000000
 # Optional: a loopback service whose read-only GETs (/history, /overview) serve
@@ -558,25 +557,51 @@ def update_history(claude, now_iso):
         weekly = next((w for w in c["windows"] if (w["durationMins"] or 0) >= 1440), None)
         if weekly:
             entry.setdefault("claudeWeekUsed", {})[c["id"]] = weekly["usedPercent"]
-    history = history + [entry]
+    full = history + [entry]
+    now = datetime.fromisoformat(now_iso)
+    history = compact_history(full, now)
     HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    # Old samples cannot be rebuilt: keep one untouched copy from before the first trim.
+    untrimmed = HISTORY.with_name("limits-history.full.json")
+    if not untrimmed.exists() and count_old(history, now) < count_old(full, now):
+        write_atomic(untrimmed, full)
     # Publish the recovery copy first: either completed file can survive a
     # shutdown, and a failed save never truncates the previous archive.
     write_atomic(HISTORY.with_suffix(HISTORY.suffix + ".bak"), history)
     write_atomic(HISTORY, history)
-    # At most one point per 10 minutes keeps the series small.
-    thinned, last, old_days = [], None, set()
-    recent_cutoff = datetime.now(timezone.utc) - timedelta(days=HISTORY_DAYS)
-    for h in history:
-        t = datetime.fromisoformat(h["t"])
-        day = t.astimezone().date().isoformat()
-        keep_old = t < recent_cutoff and day not in old_days
-        if keep_old:
-            old_days.add(day)
-        if keep_old or last is None or (t - last).total_seconds() >= 600 or h is history[-1]:
-            thinned.append(h)
+    return history
+
+
+def is_recent(row, now):
+    return datetime.fromisoformat(row["t"]) >= now - timedelta(days=HISTORY_DAYS)
+
+
+def count_old(history, now):
+    return sum(not is_recent(row, now) for row in history)
+
+
+def recent_history(history, now_iso):
+    """The samples to publish: the pool chart looks back less than four days."""
+    now = datetime.fromisoformat(now_iso)
+    return [row for row in history if is_recent(row, now)]
+
+
+def compact_history(history, now):
+    """One sample per ten minutes for the last HISTORY_DAYS, then the first usable one of each local day.
+
+    The newest sample is always kept, so the current reading is never missing."""
+    kept, last, old_days = [], None, set()
+    for row in history:
+        t = datetime.fromisoformat(row["t"])
+        if not is_recent(row, now):
+            day = t.astimezone().date()
+            if day not in old_days and (row.get("claudeWeekUsed") or row.get("claudePool")):
+                old_days.add(day)
+                kept.append(row)
+        elif last is None or (t - last).total_seconds() >= 600 or row is history[-1]:
+            kept.append(row)
             last = t
-    return thinned
+    return kept
 
 
 def write_atomic(path, data):
@@ -617,7 +642,7 @@ def main():
         "spend": published_spend,
         "limits": lim,
         "codexSeries": codex_series(),
-        "claudeSeries": claude_series(history, lim["claude"], remember_claude_plans(lim["claude"])),
+        "claudeSeries": claude_series(recent_history(history, now_iso), lim["claude"], remember_claude_plans(lim["claude"])),
         "aiActivity": ai_activity(published_spend),
     }
     # Weather, system status (home_extras.py)

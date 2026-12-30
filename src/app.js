@@ -24,7 +24,7 @@ import { createAssistantHome, keepSidebarScroll, routerNavigate } from "./assist
 import { applyComposerTheme, syncBackdropAnchor, syncBackdropHosts, syncComposerSurfaces } from "./composer.js";
 import { botMetaText, isOldBot, routineKeys, routineMatcher } from "./botFeed.js";
 import { botSummaryText } from "./botSummary.js";
-import { BOT_FEED_POLL_MS, BOT_LIMITS, DEFAULT_BOT_MARKER, DOM_CHECK_THROTTLE_MS, HOME_FEED_POLL_MS, IMAGE_SOURCES, SAMPLE_IMAGE_PATH, T3_SELECTORS, T3PLUS, WALLPAPERS } from "./config.js";
+import { BOT_FEED_POLL_MS, BOT_LIMITS, DEFAULT_BOT_MARKER, DOM_CHECK_THROTTLE_MS, HOME_FEED_POLL_MS, IMAGE_SOURCES, SAMPLE_IMAGE_PATH, SETTLE_CHECK_MS, SETTLE_WAIT_MS, T3_SELECTORS, T3PLUS, WALLPAPERS } from "./config.js";
 import { createHomeView } from "./homeWidgets.js";
 import { syncGlassMaterial, clearGlassMaterial } from "./glassMaterial.js";
 import { threadIdFromKey, threadKeyFromPath, threadPath } from "./threadKey.js";
@@ -62,6 +62,7 @@ import {
   isProfileMember,
   renderedSidebarSequence,
   scanSidebar,
+  settleActionCount,
 } from "./sidebar.js";
 
 /**
@@ -309,24 +310,23 @@ export function createT3Plus(deps) {
     settleTimer = null;
   }
 
+  /**
+   * T3 leaves the open thread by itself, and only once the server has settled it
+   * (shouldNavigateAfterThreadPark in its Sidebar.logic.ts). That move is the
+   * signal to go to the next thread in dither-code's order instead. If T3 stays,
+   * the settle failed or was for another thread, and so does dither-code.
+   */
   function openPendingSettleTarget() {
     const pending = pendingSettle;
     if (!pending) return;
     const current = threadKeyFromPath(routePath(win));
-    const profile = activeProfile();
-    if ((profile?.id ?? ALL_PROFILE_ID) !== pending.profileId || current === pending.targetKey) {
-      clearPendingSettle();
-      return;
-    }
-    // T3 may update history in a later task. Give its own handler a couple of
-    // turns before taking over, while still recovering if the settled row was
-    // the last native selection and T3 leaves the old route in place.
-    if ((current === pending.fromKey || !current) && pending.attempts < 3) {
-      pending.attempts += 1;
-      settleTimer = win.setTimeout(openPendingSettleTarget, 30);
+    if (current === pending.fromKey) {
+      if (nowMs() > pending.deadline) clearPendingSettle();
+      else settleTimer = win.setTimeout(openPendingSettleTarget, SETTLE_CHECK_MS);
       return;
     }
     clearPendingSettle();
+    if ((activeProfile()?.id ?? ALL_PROFILE_ID) !== pending.profileId || current === pending.targetKey) return;
     openFromStandIn(() => {
       if (pending.targetKind === "home") assistantHome.open();
       else openThread(pending.targetKey, { navigate: true });
@@ -334,27 +334,42 @@ export function createT3Plus(deps) {
   }
 
   function onSettleClick(event) {
-    const target = event.target;
-    const action = target?.closest?.("button, [role=button], [role=menuitem]");
-    if (!action || action.hasAttribute(T3PLUS.ownedAttr) || action.hasAttribute(T3_SELECTORS.sidebarRowAttr)) return;
-    const label = `${action.getAttribute("aria-label") ?? ""} ${action.textContent ?? ""}`;
-    if (!/\bsettle(?:\s+thread)?\b/i.test(label)) return;
-    const li = action.closest(T3_SELECTORS.threadItem);
-    const fromKey = li?.getAttribute("data-thread-item") || threadKeyFromPath(routePath(win));
-    if (!fromKey) return;
-    const sequence = renderedSidebarSequence(findSidebarInner(doc));
-    const index = sequence.findIndex((entry) => entry.key === fromKey);
-    const targetEntry = index >= 0 ? sequence[index + 1] : null;
-    if (!targetEntry || targetEntry.key === fromKey) return;
+    // Any later click may open something else: that choice wins over the pending move.
     clearPendingSettle();
+    const action = event.target?.closest?.("button, [role=button], [role=menuitem]");
+    if (!action || action.hasAttribute(T3PLUS.ownedAttr) || action.hasAttribute(T3_SELECTORS.sidebarRowAttr)) return;
+    const settling = settleActionCount(action.getAttribute("aria-label") || action.textContent);
+    if (!settling) return;
+    const fromKey = threadKeyFromPath(routePath(win));
+    // A button in a row settles that row's thread. T3's menus sit outside the rows; if theirs is
+    // another thread, T3 stays on this one and nothing happens.
+    const rowKey = action.closest(T3_SELECTORS.threadItem)?.getAttribute("data-thread-item");
+    if (!fromKey || (rowKey && rowKey !== fromKey)) return;
+    const inner = findSidebarInner(doc);
+    const selected = new Set();
+    if (settling > 1) {
+      for (const row of inner?.querySelectorAll(T3_SELECTORS.sidebarRowSelected) ?? []) selected.add(row.getAttribute(T3_SELECTORS.sidebarRowAttr));
+      selected.delete(fromKey);
+      // Without every selected row, the next one could be settling too: T3's own move is right then.
+      if (selected.size < settling - 1) return;
+    }
+    const sequence = renderedSidebarSequence(inner);
+    const index = sequence.findIndex((entry) => entry.key === fromKey);
+    const targetEntry = index >= 0 ? sequence.slice(index + 1).find((entry) => !selected.has(entry.key)) : null;
+    if (!targetEntry || targetEntry.key === fromKey) return;
     pendingSettle = {
       fromKey,
       targetKey: targetEntry.key,
       targetKind: targetEntry.kind,
       profileId: activeProfile()?.id ?? ALL_PROFILE_ID,
-      attempts: 0,
+      deadline: nowMs() + SETTLE_WAIT_MS,
     };
     settleTimer = win.setTimeout(openPendingSettleTarget, 0);
+  }
+
+  /** Shortcuts can open another thread too. Plain typing cannot. */
+  function onSettleKey(event) {
+    if (event.key === "Enter" || event.ctrlKey || event.metaKey || event.altKey) clearPendingSettle();
   }
 
   function rememberBots(bots) {
@@ -749,12 +764,13 @@ export function createT3Plus(deps) {
   // The home feed is read only while its widgets are on screen (the new-thread
   // page, the Limits tab, or the pool card in thread details): on arrival when the copy is
   // older than one poll, every poll while they stay, and when the tab comes back.
+  // A failed load waits for the next poll like any other, also when none has worked yet.
   let homeLoading = false;
   let lastHomeFetch = -Infinity;
   const nowMs = () => win.performance?.now?.() ?? Date.now();
   const homeFeedWanted = () => Boolean(deps.homeFeed) && ((state.settings.home.widgets && Boolean(findHero() || detailsPool.element.isConnected)) || usagePage.showsPools());
   function maybeRefreshHome() {
-    if (!homeLoading && (!state.homeFeed || nowMs() - lastHomeFetch > HOME_FEED_POLL_MS) && homeFeedWanted()) refreshHomeFeed();
+    if (!homeLoading && nowMs() - lastHomeFetch > HOME_FEED_POLL_MS && homeFeedWanted()) refreshHomeFeed();
   }
   /** Announced resets for the pools on screen (resetSignal.js). A server's feed brings its own. */
   const resetPoolKinds = () => ["codex", "claude"].filter((kind) => {
@@ -1264,8 +1280,12 @@ export function createT3Plus(deps) {
       doc.addEventListener("click", onSettingsClick, true);
       unsubscribers.push(() => doc.removeEventListener("click", onSettingsClick, true));
       doc.addEventListener("click", onSettleClick, true);
+      doc.addEventListener("keydown", onSettleKey, true);
+      win.addEventListener("popstate", clearPendingSettle);
       unsubscribers.push(() => {
         doc.removeEventListener("click", onSettleClick, true);
+        doc.removeEventListener("keydown", onSettleKey, true);
+        win.removeEventListener("popstate", clearPendingSettle);
         clearPendingSettle();
       });
       doc.addEventListener("keydown", onDemoKey, true);

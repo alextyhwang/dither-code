@@ -1,4 +1,5 @@
 import json,pathlib,sys,tempfile,unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 server=pathlib.Path(__file__).resolve().parent
 sys.path.insert(0,str(server))
@@ -95,6 +96,58 @@ class RestartHistoryTest(unittest.TestCase):
             self.assertEqual(publisher.HISTORY.read_bytes(),old)
             self.assertEqual(publisher.HISTORY.with_suffix('.json.bak').read_bytes(),old)
             self.assertEqual(list(pathlib.Path(folder).glob('*.tmp')),[])
+
+
+class HistoryGrowthTest(unittest.TestCase):
+    NOW = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
+
+    def rows(self, days):
+        """What the two-minute task has saved after this many days."""
+        return [{"t": (self.NOW - timedelta(minutes=2 * i)).isoformat(timespec="seconds"), "claudeWeekUsed": {"fixture": i % 100}}
+                for i in range(days * 720, 0, -1)]
+
+    def test_saved_history_shrinks_to_recent_samples_and_one_per_older_day(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(publisher, "HISTORY", pathlib.Path(folder) / "limits-history.json"):
+            before = self.rows(40)
+            publisher.HISTORY.write_text(json.dumps(before), encoding="utf-8")
+            account = {"id": "fixture", "plan": "Claude Max", "windows": [{"durationMins": 10080, "usedPercent": 7}]}
+            for minutes in (0, 2, 4):
+                now_iso = (self.NOW + timedelta(minutes=minutes)).isoformat(timespec="seconds")
+                publisher.update_history([account], now_iso)
+            saved = json.loads(publisher.HISTORY.read_text(encoding="utf-8"))
+            cutoff = self.NOW + timedelta(minutes=4) - timedelta(days=publisher.HISTORY_DAYS)
+            old = [datetime.fromisoformat(r["t"]) for r in saved if datetime.fromisoformat(r["t"]) < cutoff]
+            recent = [datetime.fromisoformat(r["t"]) for r in saved if datetime.fromisoformat(r["t"]) >= cutoff]
+            self.assertEqual(len(old), len({t.astimezone().date() for t in old}), "one sample per older day")
+            self.assertGreaterEqual(len(old), 32, "no older day is lost")
+            self.assertLessEqual(len(recent), publisher.HISTORY_DAYS * 144 + 2)
+            self.assertTrue(all((b - a).total_seconds() >= 600 for a, b in zip(recent, recent[1:-1])))
+            self.assertEqual(saved[-1], {"t": now_iso, "claudeWeekUsed": {"fixture": 7}})
+            self.assertEqual(saved, json.loads(publisher.HISTORY.with_suffix(".json.bak").read_text(encoding="utf-8")))
+            # The untouched copy from before the first trim is not replaced by a later run.
+            full = json.loads((pathlib.Path(folder) / "limits-history.full.json").read_text(encoding="utf-8"))
+            self.assertEqual(full[:-1], before)
+
+    def test_published_series_stops_growing(self):
+        now_iso = self.NOW.isoformat(timespec="seconds")
+        sizes = []
+        for days in (10, 120):
+            with tempfile.TemporaryDirectory() as folder, patch.object(publisher, "HISTORY", pathlib.Path(folder) / "limits-history.json"), \
+                 patch.object(publisher, "OUT", pathlib.Path(folder) / "home.json"), patch.object(publisher, "CLAUDE_PLANS", pathlib.Path(folder) / "plans.json"), \
+                 patch.object(publisher, "database", return_value=([], {})), patch.object(publisher, "issue_session", return_value={"token": ""}), \
+                 patch.object(publisher, "revoke_session"), patch.object(publisher, "read_t3", return_value=({}, [], [])), \
+                 patch.object(publisher, "merge_spend_history", return_value={}), patch.object(publisher, "codex_series", return_value=[]), \
+                 patch.object(publisher, "ai_activity", return_value={}), patch.object(publisher.home_extras, "weather", return_value=None), \
+                 patch.object(publisher.home_extras, "status", return_value=None), \
+                 patch.object(publisher, "datetime", wraps=datetime) as clock, patch.object(sys, "argv", ["publish_home.py"]):
+                clock.now.return_value = self.NOW
+                publisher.HISTORY.write_text(json.dumps(self.rows(days)), encoding="utf-8")
+                publisher.main()
+                series = json.loads(publisher.OUT.read_text(encoding="utf-8"))["claudeSeries"]
+            self.assertGreaterEqual(series[0][0], int((self.NOW - timedelta(days=publisher.HISTORY_DAYS)).timestamp()))
+            self.assertLess(series[0][0], int((self.NOW - timedelta(days=7)).timestamp()), "the chart's own days are all there")
+            sizes.append(len(series))
+        self.assertEqual(sizes[0], sizes[1])
 
 
 class RecoveredHistoryTest(unittest.TestCase):
