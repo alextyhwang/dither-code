@@ -15,6 +15,8 @@
     "screenshots": "node harness/screenshot.mjs",
     "perf": "node harness/perf.mjs",
     "release:package": "node tools/release.mjs",
+    "release:page": "node tools/releasePage.mjs",
+    "release:graph": "node tools/releaseGraph.mjs",
     "release:check": "py -3.12 harness/packageCheck.py"
   },
   "devDependencies": {

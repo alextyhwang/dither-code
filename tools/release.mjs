@@ -5,6 +5,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { INSTALL_COMMAND } from "../src/desktop/command.js";
+import { releasePage } from "./releasePage.mjs";
 import { writeZip } from "./zip.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -23,8 +24,9 @@ export async function releaseInfo(cwd = root) {
   return { version, tag: `v${version}`, changes: section.slice(section.indexOf("\n") + 1).trim() };
 }
 
-export function releaseNotes(info) {
-  return `${info.changes}
+/** `page` is the release's own page, with its pictures and graph (releasePage.mjs); the changelog folds away below it. */
+export function releaseNotes(info, page) {
+  return `${page}
 
 ### Install
 
@@ -33,11 +35,18 @@ Paste this in a terminal with Node 20 or newer, for your browser or the T3 Code 
     ${INSTALL_COMMAND}
 
 By hand: unzip the dither-code ZIP into your extension folder and load it in chrome://extensions (Developer mode), then refresh https://app.t3.codes. The dither-code-desktop ZIP is for the desktop app; see the README inside it.
+
+<details><summary>Every change</summary>
+
+${info.changes}
+
+</details>
 `;
 }
 
-export async function packageRelease({ cwd = root, info } = {}) {
+export async function packageRelease({ cwd = root, info, repository, target } = {}) {
   info ??= await releaseInfo(cwd);
+  const page = await releasePage({ cwd, version: info.version, repository, target });
   for (const args of [["build.mjs"], ["build.mjs", "--desktop"]]) {
     const built = spawnSync(process.execPath, args, { cwd, stdio: "inherit" });
     if (built.status !== 0) throw new Error("Release build failed.");
@@ -56,7 +65,7 @@ export async function packageRelease({ cwd = root, info } = {}) {
   // The same name in every release: the command asks for releases/latest/download/install.mjs.
   const installer = { name: "install.mjs", path: join(directory, "install.mjs"), type: "text/javascript" };
   await copyFile(join(cwd, "dist-install", "install.mjs"), installer.path);
-  const notes = releaseNotes(info);
+  const notes = releaseNotes(info, page);
   await writeFile(join(directory, "notes.md"), notes);
   return { name, path, notes, extras: [desktop, installer] };
 }
@@ -82,7 +91,7 @@ export async function publishRelease({ cwd = root, repository = process.env.GITH
     return { skipped: true, url: release.html_url };
   }
   if (release && release.target_commitish !== target) throw new Error("An unfinished release targets another commit; review it before retrying.");
-  const artifact = await pack({ cwd, info });
+  const artifact = await pack({ cwd, info, repository, target });
   const json = (value) => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
   if (!release) {
     release = await request(endpoint, { method: "POST", ...json({ tag_name: info.tag, target_commitish: target, name: `dither-code ${info.version}`, body: artifact.notes, draft: true }) });
